@@ -1,0 +1,9 @@
+# Generated / derived data - regenerate via scripts, do not commit.
+# These are rate-limit-prone to rebuild, so a committed copy is easily stale/wrong.
+data/professors_enriched.json
+data/professors_enriched.csv
+data/.cache_openalex.json
+
+# Python
+__pycache__/
+*.pyc
