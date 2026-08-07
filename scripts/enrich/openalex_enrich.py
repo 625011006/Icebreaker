@@ -138,36 +138,56 @@ def resolve(prof: dict) -> dict:
     result = {
         **prof,
         "openalex_id": None, "openalex_name": None, "orcid": None,
-        "matched_works": 0, "notable": None, "confidence": "none",
+        "matched_works": 0, "uci_affiliated": False, "works_count": 0,
+        "notable": None, "confidence": "none",
     }
     if not tally:
         return result
 
-    # Dominant author = most matched works, tie-break by citations.
-    best = max(tally.values(), key=lambda s: (len(s["works"]), s["cites"]))
+    hints = DEPT_FIELD_HINTS.get(dept, set())
+
+    def author_profile(aid: str) -> dict:
+        """Fetch the author's own record: ORCID, full affiliation history, topics.
+        Affiliation history (not the stale last_known_institution) is our identity
+        anchor - a real UCI professor has UCI somewhere in it."""
+        a = curl_json(f"https://api.openalex.org/authors/{aid.split('/')[-1]}"
+                      f"?mailto={CONTACT}")
+        affils = a.get("affiliations") or []
+        uci = any(UCI in (af.get("institution") or {}).get("id", "") for af in affils)
+        fields = {(t.get("field") or {}).get("display_name", "").lower()
+                  for t in a.get("topics", [])}
+        topic_ok = (not hints) or any(any(h in f for f in fields if f) for h in hints)
+        return {"orcid": a.get("orcid"), "works_count": a.get("works_count", 0),
+                "uci": uci, "topic_ok": topic_ok}
+
+    # Score the top few name-matched candidates and pick the best-anchored one.
+    # Preference: confirmed UCI affiliation > topic match > track record.
+    candidates = sorted(tally.values(), key=lambda s: len(s["works"]), reverse=True)[:3]
+    scored = []
+    for cand in candidates:
+        prof_a = author_profile(cand["id"])
+        scored.append((cand, prof_a))
+    best, best_a = max(scored, key=lambda cp: (
+        cp[1]["uci"], cp[1]["topic_ok"], len(cp[0]["works"]), cp[1]["works_count"]))
+
     result["openalex_id"] = best["id"]
     result["openalex_name"] = best["name"]
-    result["orcid"] = best["orcid"]
+    result["orcid"] = best_a["orcid"]
     result["matched_works"] = len(best["works"])
+    result["uci_affiliated"] = best_a["uci"]
+    result["works_count"] = best_a["works_count"]
+    result["topic_ok"] = best_a["topic_ok"]
 
-    # Topic-field check against the department.
-    fields = set()
-    for w in best["works"]:
-        for t in w.get("topics", []):
-            f = (t.get("field") or {}).get("display_name", "")
-            if f:
-                fields.add(f.lower())
-    hints = DEPT_FIELD_HINTS.get(dept, set())
-    topic_ok = (not hints) or any(any(h in f for f in fields) for h in hints)
-
-    # Notable paper: prefer recent (>=2019) with an abstract, else most-cited
-    # with an abstract. Require an abstract to be groundable.
-    with_abstract = [w for w in best["works"] if w.get("abstract_inverted_index")]
+    # Notable paper: query the chosen author's OWN works (by author.id) - cleaner
+    # than the name-substring slice - and require a groundable abstract.
+    w = curl_json(f"https://api.openalex.org/works?"
+                  f"filter=author.id:{best['id'].split('/')[-1]},has_abstract:true"
+                  f"&per-page=25&sort=cited_by_count:desc&mailto={CONTACT}")
+    own = w.get("results", []) if isinstance(w, dict) else []
     notable = None
-    if with_abstract:
-        recent = [w for w in with_abstract if (w.get("publication_year") or 0) >= 2019]
-        pool = recent or with_abstract
-        notable = max(pool, key=lambda w: w.get("cited_by_count", 0))
+    if own:
+        recent = [x for x in own if (x.get("publication_year") or 0) >= 2019]
+        notable = max(recent or own, key=lambda x: x.get("cited_by_count", 0))
         result["notable"] = {
             "title": notable.get("title"),
             "year": notable.get("publication_year"),
@@ -177,19 +197,17 @@ def resolve(prof: dict) -> dict:
             "abstract": reconstruct_abstract(notable.get("abstract_inverted_index"))[:900],
         }
 
-    # Confidence gating. Topic mismatch is the strongest wrong-person signal
-    # (e.g. a medical "Cohen" for a chemistry professor, or an ML "Ludwig" for
-    # a mathematician), so an off-topic match is always low no matter how many
-    # works it has.
-    result["topic_ok"] = topic_ok
-    if not notable:
-        result["confidence"] = "low"          # author but nothing groundable
-    elif not topic_ok:
-        result["confidence"] = "low"          # likely a same-name different person
-    elif result["matched_works"] >= 3:
-        result["confidence"] = "high"         # on-topic with a real track record
+    # Confidence, anchored on identity (UCI affiliation) rather than topic:
+    #  high   - confirmed UCI author WITH a groundable notable paper
+    #  medium - confirmed UCI author but no groundable paper (identity ok, thin content)
+    #  low    - could NOT confirm UCI affiliation (probably a same-name other person)
+    #  none   - no candidate author at all (handled above)
+    if best_a["uci"] and notable:
+        result["confidence"] = "high"
+    elif best_a["uci"]:
+        result["confidence"] = "medium"
     else:
-        result["confidence"] = "medium"       # on-topic but thin (1-2 works)
+        result["confidence"] = "low"
     return result
 
 
@@ -211,8 +229,8 @@ def main() -> None:
     _save_cache()
 
     (DATA / "professors_enriched.json").write_text(json.dumps(out, indent=2))
-    cols = ["name", "department", "email", "openalex_id", "orcid",
-            "matched_works", "confidence", "notable_title", "notable_year"]
+    cols = ["name", "department", "email", "openalex_id", "orcid", "uci_affiliated",
+            "works_count", "matched_works", "confidence", "notable_title", "notable_year"]
     with (DATA / "professors_enriched.csv").open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()
@@ -221,7 +239,9 @@ def main() -> None:
             w.writerow({
                 "name": r["name"], "department": r.get("department", ""),
                 "email": r.get("email", ""), "openalex_id": r.get("openalex_id") or "",
-                "orcid": r.get("orcid") or "", "matched_works": r.get("matched_works", 0),
+                "orcid": r.get("orcid") or "", "uci_affiliated": r.get("uci_affiliated", False),
+                "works_count": r.get("works_count", 0),
+                "matched_works": r.get("matched_works", 0),
                 "confidence": r.get("confidence"), "notable_title": n.get("title", ""),
                 "notable_year": n.get("year", ""),
             })
