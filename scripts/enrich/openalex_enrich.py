@@ -52,34 +52,47 @@ def _save_cache() -> None:
     _CACHE_PATH.write_text(json.dumps(_CACHE))
 
 
+_last_call = [0.0]
+_MIN_INTERVAL = 0.2  # seconds between EVERY request, to smooth per-prof bursts
+
+
 def curl_json(url: str) -> object:
     """GET with an on-disk cache and 429 backoff.
 
     OpenAlex enforces ~10 req/s and returns HTTP 429 with an
     {"error": "Rate limit exceeded"} body when a burst overruns it. A naive
     tight loop silently turns those into empty results (and false "no works
-    found"), so we cache every successful response and retry rate-limit errors
-    with exponential backoff.
+    found"), so we (a) space every request by _MIN_INTERVAL to avoid bursts -
+    each professor fires several calls, so pacing only between professors is
+    not enough - (b) cache every successful response, and (c) retry rate-limit
+    errors with exponential backoff.
     """
     if url in _CACHE:
         return _CACHE[url]
+    gap = _MIN_INTERVAL - (time.time() - _last_call[0])
+    if gap > 0:
+        time.sleep(gap)
     delay = 1.0
-    for attempt in range(5):
+    for attempt in range(6):
         out = subprocess.run(
             ["curl", "-s", "--max-time", "30", url],
             capture_output=True, text=True,
         ).stdout
         try:
-            data = json.loads(out) if out else {}
+            data = json.loads(out) if out else None
         except json.JSONDecodeError:
-            data = {}
-        if isinstance(data, dict) and data.get("error"):
-            time.sleep(delay)
-            delay *= 2
-            continue
-        _CACHE[url] = data
-        return data
-    return {}
+            data = None
+        _last_call[0] = time.time()
+        # A genuine success is a non-empty dict without an error. Empty / null /
+        # unparseable bodies are throttle or transport failures - retry them and
+        # NEVER cache them (a cached empty response would pin a real professor to
+        # "none" forever on every subsequent run).
+        if isinstance(data, dict) and data and not data.get("error"):
+            _CACHE[url] = data
+            return data
+        time.sleep(delay)
+        delay = min(delay * 2, 30)
+    return {}  # exhausted retries; return empty but do not cache
 
 
 def reconstruct_abstract(inv: dict | None) -> str:

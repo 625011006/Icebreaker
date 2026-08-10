@@ -1,0 +1,139 @@
+# IceBreaker - Team Guide
+
+A working guide for anyone building on this project.
+Read this first.
+It covers what we are building, what exists today, how the data pipeline works, how to run everything, and what is next.
+
+## What we are building
+
+IceBreaker helps UCI students find professors to email for research, and drafts a good first outreach email.
+
+The whole product hinges on one hard thing: giving a student enough accurate, specific detail about a professor's real research that they can ask a genuine, specific question.
+A generic "I admire your work" email gets ignored.
+A specific one that cites a real paper and asks a real question gets replies.
+
+The flow (target): student onboards (major, year) then sees matched professors with a readable research summary and one notable paper, picks one, and gets a drafted email they edit and send from their own email.
+
+For the full strategy and reasoning, see the planning reference in the shared Google Doc.
+This file is the practical "how it works and how to run it" companion.
+
+## Current status (honest)
+
+Working today:
+- Roster for the School of Physical Sciences: 241 real faculty (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
+- Research enrichment from OpenAlex: 102 professors matched at high confidence with a real notable paper and abstract.
+- A command-line discovery demo: type a research interest, get matched professors and a drafted email.
+
+Not built yet:
+- The other ~13 UCI schools (only Physical Sciences has a roster adapter so far).
+- The remaining ~133 professors whose OpenAlex match did not complete (mostly recoverable, blocked only by rate limits - see Known issues).
+- AI-written summaries (the summary/question generator - needs an Anthropic API key).
+- A real database, a website, and in-app sending.
+
+There is no database yet.
+Everything is flat files (CSV and JSON) produced by scripts.
+This is deliberate: we are proving the data before committing to a web stack.
+
+## How the data pipeline works
+
+There is no single API that gives us "all UCI faculty plus their research plus verified emails."
+So we stitch together two free public sources and join them on the professor's name.
+
+1. Who + email comes from UCI's own school websites.
+   UCI school sites run their own software, and some (like Physical Sciences) expose a public data feed that includes the official email, even though the visible webpage hides it.
+   This is the source of truth for who exists and what address to use.
+
+2. What they research comes from OpenAlex.
+   OpenAlex is a free open catalog of ~250 million research papers.
+   For each professor we look up their papers, abstracts, and research topics, and pick one notable paper.
+
+3. We join the two on name, then attach a confidence flag.
+   We only trust a match when the professor's UCI affiliation is confirmed in OpenAlex and there is a real paper with an abstract to ground on.
+   Those are the "high confidence" rows.
+
+The hardest part is disambiguation: deciding which "John Smith" in OpenAlex is our professor.
+Name search alone is unreliable (there are 82 different "Sameer Singh" authors, and a name search for our chemistry Cohen returns a medical Cohen).
+We solve it by anchoring on whether UCI appears in that author's own publishing history, capturing their ORCID (a permanent researcher ID) when available, and using their research topic as a tiebreaker.
+
+## Repo map
+
+- `data/professors.csv` - the roster: real faculty with verified emails. Generated. Safe to open in Excel.
+- `data/portal_catalogue.md` - status of all 14 UCI school websites and how hard each is to pull faculty from.
+- `data/professors_enriched.json` / `.csv` - roster joined with OpenAlex research data. Generated, git-ignored, regenerate locally.
+- `scripts/roster/build_roster.py` - builds the roster from UCI school sites. One adapter per school; only Physical Sciences is done.
+- `scripts/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
+- `scripts/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
+- `docs/PROJECT_GUIDE.md` - this file.
+
+Generated data files are git-ignored on purpose.
+They are rebuilt by the scripts, so a committed copy just goes stale.
+Commit the scripts, not their output.
+
+## How to run everything
+
+All scripts use Python 3 and only the standard library.
+Run them from the repo root.
+
+Build the roster (fast, hits UCI sites):
+
+    python3 scripts/roster/build_roster.py
+    # writes data/professors.csv
+
+Enrich with OpenAlex research data (slow, paced to respect rate limits):
+
+    python3 scripts/enrich/openalex_enrich.py
+    # writes data/professors_enriched.json and .csv
+    # optional: pass a number to only process the first N, e.g. `python3 ... 15`
+
+Try the discovery demo (any research interest):
+
+    python3 scripts/demo/find_professors.py "computer vision and machine learning"
+
+## Known issues and gotchas
+
+- OpenAlex rate limits.
+  The free tier caps requests, and running the enrichment repeatedly gets us temporarily throttled (HTTP 429).
+  The script paces itself, backs off, and caches results so re-runs are cheap.
+  If you get throttled, stop and wait rather than hammering it.
+  Do not run the demo and the enrichment at the same time - they compete for the same limit.
+
+- New / junior faculty are the weak case.
+  A professor who just started may have few papers in OpenAlex, so they land in low confidence with a thin summary until they publish.
+  We still have their name and email from UCI, so the app can show them, just with less to say.
+
+- Website redesigns are the real maintenance cost.
+  If a UCI school rebuilds its site, that school's roster adapter breaks and needs a fix.
+  This is why we use one adapter per school - one breaking does not take down the rest.
+
+- Source emails are occasionally wrong.
+  UCI's own data sometimes lists the wrong email for a professor.
+  A verification step is a future to-do.
+
+## Costs
+
+Today: $0. OpenAlex, the UCI data, GitHub, and running the scripts are all free.
+
+The only future cost is the AI summaries (the Anthropic API).
+It is small: under about $1 to summarize all 241 Physical Sciences faculty, and roughly $15-20 one time for all of UCI, because we run it once and cache.
+Hosting (free tier) and email (students send via `mailto:` from their own account) stay free.
+
+## Roadmap (what turns this into the product)
+
+1. Backfill the remaining Physical Sciences matches.
+   Run the enrichment cleanly once when OpenAlex is not throttled to recover the ~133 not-yet-matched professors (most are recoverable).
+
+2. Add more school adapters.
+   Go from 1 school to all 14. See `data/portal_catalogue.md` for which are easy (have a JSON feed) versus hard (need more work). ICS/Computer Science is high value and one of the harder ones.
+
+3. Wire the AI summaries.
+   Plug in Claude Haiku to turn each professor's notable paper into a readable research summary plus one specific question. Needs an Anthropic API key. Grounded only on the real abstract, and flag rather than guess when there is nothing to ground on.
+
+4. Build the app.
+   Onboarding, matching, the professor detail view, the draft editor, and `mailto:` send. This is the last piece and the most standard - do it once the data is solid.
+
+## Keeping data fresh (when we get there)
+
+The data is regenerated, not hand-maintained.
+A new professor joins, UCI adds them to their site feed, and the next pipeline run picks them up automatically.
+The plan is to run the pipeline on a schedule (for example weekly, or at the start of each quarter) as a background job, and to make it incremental so it only fetches professors who are new or changed since the last run.
+That keeps refreshes fast and the summary cost near zero.
