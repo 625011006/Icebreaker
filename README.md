@@ -1,1 +1,41 @@
 # IceBreaker
+
+Helps UCI students find professors to email for research, and drafts a specific,
+paper-grounded outreach email they edit and send.
+
+Read [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) first - it explains how the
+whole thing works, current status, and the roadmap.
+
+## Repo layout
+
+```
+backend/     Python data pipeline (no web framework)
+  roster/       build the faculty list + emails from UCI school sites
+  enrich/       join each professor to their research (OpenAlex)
+  summarize/    generate grounded summaries + questions (Claude Haiku)
+  demo/         CLI: interest -> matched professors + drafted email
+data/         source + generated data (professors.csv, portal_catalogue.md, ...)
+frontend/     student-facing web app (not built yet)
+docs/         project guide
+```
+
+Generated data files (enriched/summarized JSON, API cache) are git-ignored -
+regenerate them with the backend scripts rather than committing them.
+
+## Quickstart (backend pipeline)
+
+Python 3, standard library only except the summary step (which needs `anthropic`).
+Run from the repo root.
+
+```
+python3 backend/roster/build_roster.py                 # -> data/professors.csv
+python3 backend/enrich/openalex_enrich.py              # -> data/professors_enriched.json
+python3 backend/summarize/generate_summaries.py         # -> data/professors_summarized.json (needs ANTHROPIC_API_KEY)
+python3 backend/demo/find_professors.py "computer vision"   # try the core loop
+```
+
+## Status
+
+Physical Sciences (Math, Physics, Chemistry, Earth System Science) is covered end
+to end. Other UCI schools and the web app are next. See the project guide for
+details and the current roadmap.

@@ -60,34 +60,46 @@ We solve it by anchoring on whether UCI appears in that author's own publishing 
 - `data/professors.csv` - the roster: real faculty with verified emails. Generated. Safe to open in Excel.
 - `data/portal_catalogue.md` - status of all 14 UCI school websites and how hard each is to pull faculty from.
 - `data/professors_enriched.json` / `.csv` - roster joined with OpenAlex research data. Generated, git-ignored, regenerate locally.
-- `scripts/roster/build_roster.py` - builds the roster from UCI school sites. One adapter per school; only Physical Sciences is done.
-- `scripts/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
-- `scripts/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
+- `data/professors_summarized.json` - enriched data plus grounded AI summaries. Generated, git-ignored.
+- `backend/roster/build_roster.py` - builds the roster from UCI school sites. One adapter per school; only Physical Sciences is done.
+- `backend/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
+- `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Haiku.
+- `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
+- `frontend/` - the student-facing web app (not built yet).
 - `docs/PROJECT_GUIDE.md` - this file.
 
 Generated data files are git-ignored on purpose.
-They are rebuilt by the scripts, so a committed copy just goes stale.
+They are rebuilt by the backend scripts, so a committed copy just goes stale.
 Commit the scripts, not their output.
 
 ## How to run everything
 
-All scripts use Python 3 and only the standard library.
+The backend scripts use Python 3. Everything is standard-library only except the
+summary step, which needs the `anthropic` package and an API key.
 Run them from the repo root.
 
 Build the roster (fast, hits UCI sites):
 
-    python3 scripts/roster/build_roster.py
+    python3 backend/roster/build_roster.py
     # writes data/professors.csv
 
 Enrich with OpenAlex research data (slow, paced to respect rate limits):
 
-    python3 scripts/enrich/openalex_enrich.py
+    python3 backend/enrich/openalex_enrich.py
     # writes data/professors_enriched.json and .csv
     # optional: pass a number to only process the first N, e.g. `python3 ... 15`
 
+Generate grounded summaries (needs an Anthropic API key):
+
+    pip install anthropic
+    export ANTHROPIC_API_KEY=sk-ant-...
+    python3 backend/summarize/generate_summaries.py 3   # test on 3 first
+    python3 backend/summarize/generate_summaries.py     # then the full set
+    # writes data/professors_summarized.json; cheap (Haiku), cached, resume-friendly
+
 Try the discovery demo (any research interest):
 
-    python3 scripts/demo/find_professors.py "computer vision and machine learning"
+    python3 backend/demo/find_professors.py "computer vision and machine learning"
 
 ## Known issues and gotchas
 
