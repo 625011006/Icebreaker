@@ -1,4 +1,7 @@
-# Generated / derived data - regenerate via scripts, do not commit.
+# Cached portal responses — regenerable, and large. Never commit.
+.cache/
+
+# Generated / derived data — regenerate via scripts, do not commit.
 # These are rate-limit-prone (or paid) to rebuild, so a committed copy is easily stale/wrong.
 data/professors_enriched.json
 data/professors_enriched.csv
@@ -7,12 +10,19 @@ data/.cache_openalex.json
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
 
 # Frontend (when the web app is added)
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+
+# Secrets — LLM API keys go here, never in the repo
 .env
 .env.local
 .env*.local
+
+# OS
+.DS_Store
