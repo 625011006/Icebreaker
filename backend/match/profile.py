@@ -8,6 +8,10 @@ TRUSTED = {"high", "medium"}
 
 TITLE_WEIGHT = 2
 
+# Only the start of an abstract is matched on: it says what the paper is about. On
+# the golden queries, whole abstracts scored lower (recall 0.81 against 0.86).
+ABSTRACT_CHARS = 900
+
 
 def build_documents(prof: dict) -> list[tuple[str, dict | None]]:
     """(text, paper) for each of the professor's papers.
@@ -27,7 +31,7 @@ def paper_text(paper: dict) -> str:
     # strings: "deep learning" * 2 would invent the word "learningdeep".
     parts = [*(paper.get("topics") or []),
              *[paper.get("title")] * TITLE_WEIGHT,
-             paper.get("abstract")]
+             (paper.get("abstract") or "")[:ABSTRACT_CHARS]]
     return " ".join(p for p in parts if p)
 
 
