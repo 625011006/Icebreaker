@@ -255,7 +255,7 @@ Re-run the eval. Keep the hybrid only if the number moves.
 
 This is a pipeline change, not a matcher change, but it will move the eval more than any algorithm swap: today each professor is represented by **one** paper's title + ≤3 topics + ≤900-char abstract. A professor with 200 papers gets matched on one. The enrichment step already fetches each resolved author's top-25 works and author-level topics — persist the top 5 titles and the full author topic list into the enriched JSON, and the profile document gets 5× richer for zero extra API calls. Do this after the baseline exists so the eval can prove the gain.
 
-**Status (Dec 2026): done, with every usable paper.** The enriched JSON has `papers`: usable papers from the author's 100 most cited of the last seven years, or older ones if there are none. The engine differs from the Step 2 sample: it scores each paper separately and sums each professor's best five. On the 21 golden queries with 182 professors:
+**Status (Dec 2026): done, with every usable paper.** The enriched JSON has `papers`: usable papers from the author's 100 most cited of the last seven years, or older ones if there are none. The engine differs from the Step 2 sample: it scores each paper separately and sums each professor's best five. On the original 21 golden queries with 182 professors:
 
 | Indexed | Recall@5 | Coverage@5 (share of expected professors found) |
 |---|---|---|
@@ -263,7 +263,16 @@ This is a pipeline change, not a matcher change, but it will move the eval more 
 | Top five papers, one document per professor | 0.62 | 0.49 |
 | All papers, best five summed | 0.86 | 0.63 |
 
-That clears the 0.8 bar without embeddings. The remaining misses are "nonlinear PDE image denoising", "chemistry but with coding" and "making new antibiotics". Get queries from real students before tuning further, because 21 is few enough to overfit.
+Adding Biological Sciences (340 professors, all papers) changed both the competition and the right answers, so the golden list now covers biology too. Only the first two rows share a query list and answers:
+
+| Professors | Golden list | Recall@5 | Coverage@5 | MRR |
+|---|---|---|---|---|
+| 182, Physical Sciences | Original 21 | 0.86 | 0.63 | 0.63 |
+| 340, both schools | Original 21 | 0.81 | 0.60 | 0.58 |
+| 340, both schools | Same 21, answers updated | 0.81 | 0.59 | 0.58 |
+| 340, both schools | Updated 21 plus 5 biology | 0.85 | 0.56 | 0.59 |
+
+The new answers were chosen from UCI pages before looking at engine output, and were not changed afterwards. The five biology queries were written by Claude, not students. That still clears the 0.8 bar without embeddings. The remaining misses are "nonlinear PDE image denoising", "chemistry but with coding", "making new antibiotics" and "using math to understand how cancer grows". Get queries from real students before tuning further, because 26 is few enough to overfit.
 
 ## Pitfalls (learned from this repo, not generic)
 
