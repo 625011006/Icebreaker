@@ -2,9 +2,12 @@
 
     python3 -m backend.match.eval
 
-Many professors can tie on score, most of all when only the roster is loaded and
-a whole department matches equally. Their order is then arbitrary, so the numbers
-are averaged over shuffled professor orders instead of rewarding a lucky one.
+Queries marked "held_out" are never used to tune the matcher. Their score is the
+one that says how well it does on interests it hasn't seen.
+
+Without paper data, whole departments tie on score. Their order is then arbitrary,
+so the numbers are averaged over shuffled professor orders instead of rewarding a
+lucky one.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from pathlib import Path
 
 from .engine import Matcher, load_professors
 from .profile import TRUSTED
+from .related import load_related
 
 GOLDEN = Path(__file__).with_name("golden.json")
 SHUFFLES = 20
@@ -54,23 +58,35 @@ def main(k: int = 5) -> None:
         print("WARNING: no paper data. Interests can match names and departments, "
               "not research.\nThis does not measure how good the engine is.")
 
+    groups = {"tuning": [g for g in golden if not g.get("held_out")],
+              "held out": [g for g in golden if g.get("held_out")]}
+    modes = {"own words only": {}, "related words": load_related()}
     rng = random.Random(0)
-    matcher = Matcher(profs)
-    runs = []
-    for _ in range(SHUFFLES):
-        rng.shuffle(matcher.docs)  # changes the order of ties only
-        runs.append(evaluate(matcher, golden, k))
+    runs: dict[tuple[str, str], list[dict]] = {}
+    for _ in range(1 if with_papers else SHUFFLES):
+        rng.shuffle(profs)  # changes the order of ties only
+        for mode, table in modes.items():
+            matcher = Matcher(profs, table)
+            for group, queries in groups.items():
+                runs.setdefault((mode, group), []).append(evaluate(matcher, queries, k))
 
-    print(f"\n{'hit rate':>8}  {'returned':>8}  query")
-    for i, g in enumerate(golden):
-        rows = [r["per_query"][i] for r in runs]
-        rate = sum(r["rank"] is not None for r in rows) / len(rows)
-        print(f"{rate:>8.0%}  {rows[0]['returned']:>8}  {g['query']}")
+    def hit_rate(mode: str, group: str, i: int) -> float:
+        rows = [run["per_query"][i] for run in runs[mode, group]]
+        return sum(r["rank"] is not None for r in rows) / len(rows)
 
-    recall, coverage, mrr = (sum(r[key] for r in runs) / len(runs)
-                             for key in ("recall_at_k", "coverage_at_k", "mrr"))
-    print(f"\nRecall@{k} {recall:.2f}   Coverage@{k} {coverage:.2f}   MRR {mrr:.2f}   "
-          f"n={len(golden)}")
+    for group, queries in groups.items():
+        print(f"\n{group}: how often an expected professor is in the top {k}"
+              f"\n{'own':>5} {'related':>8}")
+        for i, g in enumerate(queries):
+            own, related = (hit_rate(mode, group, i) for mode in modes)
+            print(f"{own:>5.0%} {related:>8.0%}  {g['query']}")
+
+    print()
+    for (mode, group), results in runs.items():
+        recall, coverage, mrr = (sum(r[key] for r in results) / len(results)
+                                 for key in ("recall_at_k", "coverage_at_k", "mrr"))
+        print(f"{mode:<15} {group:<9} Recall@{k} {recall:.2f}   Coverage@{k} "
+              f"{coverage:.2f}   MRR {mrr:.2f}   n={results[0]['n']}")
 
 
 if __name__ == "__main__":
