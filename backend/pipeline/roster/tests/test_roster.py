@@ -19,7 +19,7 @@ from ..adapters import ADAPTERS
 from ..adapters import biological_sciences as bio
 from ..adapters import catalogue as cat
 from ..adapters import physical_sciences as ps
-from ..build import OUTPUT, dedupe, run_adapters, same_name
+from ..build import OUTPUT, dedupe, run_adapters, same_name, shared_email
 from ..fetch import FetchError, PortalRefused
 from ..models import CSV_COLUMNS, Professor, find_uci_email, strip_tags
 from ....roster import build_roster as script_builder
@@ -388,6 +388,23 @@ def test_catalogue() -> None:
     check("no listing leaves the email blank", ics["Dee Missing"].email, "")
     check("someone who retired since is marked", ics["Eve Retired"].is_emeritus, True)
     check("clean row has no errors", ics["Ada B. Example"].validation_errors(), [])
+
+    check("numeral after the name is dropped", cat._names("Frank B. Sample III"), ("Frank B. Sample",))
+    asked = []
+    with mock.patch.object(cat, "fetch_text", side_effect=lambda url, **k: asked.append(url) or ""):
+        cat._profiles("Al B. Yu", True)
+    check("a short surname is searched with the first name", [u.rsplit("=", 1)[1] for u in asked], ["Al+Yu"])
+
+    no_email = _profile_page(("Ann Quiet", "Professor", "x")).replace(
+        '&nbsp;&nbsp;--&nbsp;&nbsp;<a href="mailto:x">x</a>', "")
+    check("the site's support address is not taken for a person's",
+          cat._parse_profiles(no_email + '<div id="result_bottom"></div>'
+                              '<a href="mailto:or-web-support@uci.edu">Support</a>'), [])
+    check("two surnames on one address are reported",
+          [len(g) for g in shared_email([Professor("Al Cee", "a@uci.edu", "Art", "Arts"),
+                                         Professor("Bo Dee", "A@uci.edu", "Art", "Arts"),
+                                         Professor("Cy Eff", "c@uci.edu", "Art", "Arts"),
+                                         Professor("Cy B. Eff", "c@uci.edu", "Law", "Law")])], [2])
 
     eng = _cat_collect("engineering")
     check("school directory used, accents and Jr. handled",

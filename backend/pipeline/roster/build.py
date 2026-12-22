@@ -40,6 +40,8 @@ SAME_PERSON = {
     # James S. Nowick (Chemistry; Molecular Biology and Biochemistry). The Physical
     # Sciences site gives an address that does not fit his name.
     "rdnewman@uci.edu": "jsnowick@uci.edu",
+    # Donald N. Forthal (Molecular Biology and Biochemistry; Medicine).
+    "d.forthal@uci.edu": "dnfortha@uci.edu",
 }
 
 
@@ -121,6 +123,16 @@ def same_name(profs: list[Professor]) -> list[list[Professor]]:
     return [group for group in by_name.values() if len(group) > 1]
 
 
+def shared_email(profs: list[Professor]) -> list[list[Professor]]:
+    """Different surnames on one address. dedupe() would keep only the first, so a
+    shared or wrong address would silently remove someone."""
+    by_email: dict[str, list[Professor]] = {}
+    for prof in profs:
+        by_email.setdefault(prof.email.strip().lower(), []).append(prof)
+    return [group for group in by_email.values()
+            if len({tokens(p.name)[-1] for p in group if tokens(p.name)}) > 1]
+
+
 def report(stats: dict, profs: list[Professor]) -> None:
     print("\n" + "=" * 72)
     print("ROSTER COVERAGE")
@@ -189,12 +201,16 @@ def main() -> None:
 
     profs, stats = run_adapters(names, use_cache=not args.no_cache)
     before = len(profs)
+    shared = shared_email(profs)
     profs = dedupe(profs)
     if before != len(profs):
         print(f"\nDeduped {before - len(profs)} row(s) sharing an email "
               f"(joint appointments).", file=sys.stderr)
 
     report(stats, profs)
+    for group in shared:
+        print("  SHARED EMAIL, only the first is kept: "
+              + "; ".join(f"{p.name} <{p.email}> ({p.department})" for p in group))
 
     if args.dry_run:
         print("\n--dry-run: nothing written.")

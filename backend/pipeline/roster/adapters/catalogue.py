@@ -162,9 +162,9 @@ DIRECTORIES: dict[str, Directory] = {
         'class="views-view-responsive-grid__item"',
         r'fs-4 fw-bold[^>]*>\s*(?:<a[^>]*>)?([^<]+)<'),
     HUMANITIES: Directory(
-        _humanities("afam", "arthistory", "aas", "classics", "complit", "eastasian",
-                    "english", "els", "filmandmediastudies", "genderandsexualitystudies",
-                    "history", "laic", "philosophy", "religiousstudies"),
+        # The other departments' pages are typed by hand, each in its own layout.
+        _humanities("arthistory", "classics", "filmandmediastudies",
+                    "genderandsexualitystudies", "history", "philosophy"),
         'class="faculty-listing-title"', r'class="field__item">([^<]+)<'),
     ARTS: Directory(
         ("https://www.arts.uci.edu/people",),
@@ -188,6 +188,7 @@ class Listing:
 def _parse_directory(page: str, directory: Directory, url: str) -> list[Listing]:
     found = []
     for entry in page.split(directory.entry)[1:]:
+        entry = re.split(r"</tr>|</li>", entry)[0]  # not the rest of the page
         match = re.search(directory.name, entry)
         # Some addresses are written with HTML entities.
         email = find_uci_email(html.unescape(entry))
@@ -226,7 +227,9 @@ PROFILE_RE = re.compile(
 def _parse_profiles(page: str) -> list[Listing]:
     found = []
     for entry in page.split('id="result_top"')[1:]:
-        match = PROFILE_RE.search(entry)
+        # Without this, someone who lists no email would get the site's own
+        # support address, from the foot of the page.
+        match = PROFILE_RE.search(entry.split('id="result_bottom"')[0])
         if not match:
             continue
         path, name, post, email = match.groups()
@@ -241,11 +244,14 @@ def _parse_profiles(page: str) -> list[Listing]:
 def _profiles(name: str, use_cache: bool) -> list[Listing]:
     """Search the Profile System. It looks for the exact text typed anywhere in a
     name, so a surname finds more than a full name with a middle initial would."""
-    surname = name.split()[-1].split("-")[-1]
+    parts = name.split()
+    surname = parts[-1].split("-")[-1]
+    both = f"{parts[0]} {parts[-1]}"
+    if len(surname) <= 3:  # the site times out on "Yu" or "Lee" alone
+        return _parse_profiles(_search(both, use_cache))
     page = _search(surname, use_cache)
     if "50 or more results" in page:  # it shows only 50; a common surname needs more
-        parts = name.split()
-        page = _search(f"{parts[0]} {parts[-1]}", use_cache)
+        page = _search(both, use_cache)
     return _parse_profiles(page)
 
 
@@ -271,9 +277,9 @@ def _clean(text: str) -> str:
 
 
 def _names(raw: str) -> tuple[str, ...]:
-    """"Shiou-Chuan (Sheryl) Tsai" -> also "Sheryl Tsai". "(he/him)" and ", Jr."
-    are dropped, or they would become part of the last name."""
-    raw = _clean(raw).split(",")[0]
+    """"Shiou-Chuan (Sheryl) Tsai" -> also "Sheryl Tsai". "(he/him)", ", Jr."
+    and "III" are dropped, or they would become part of the last name."""
+    raw = re.sub(r"\s+(?:I{2,3}|IV)$", "", _clean(raw).split(",")[0])
     nickname = re.search(r"\(([^()/]+)\)", raw)
     name = re.sub(r"\s+", " ", re.sub(r"\([^()]*\)", " ", raw)).strip()
     if nickname and name:
