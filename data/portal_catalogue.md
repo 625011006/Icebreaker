@@ -1,39 +1,47 @@
-# UCI school portal catalogue (roster ingestion)
+# Where each UCI school's faculty list comes from
 
-Status of each UCI school's faculty-roster source, for the per-portal adapter approach in `scripts/roster/build_roster.py`.
-This is the schedule-critical work: research content is solved by OpenAlex, but names + official emails must come from these portals, and each is its own stack.
-Verify each portal individually - "has a WordPress API" does not imply "the API returns emails."
+Checked on 2026-12-22 by reading each site's robots.txt and its pages.
+Research content is solved by OpenAlex; names and official emails have to come from UCI.
 
-Legend:
-- DONE - adapter written, emails obtained.
-- API-NO-EMAIL - has a JSON API but email is not in the payload (needs profile-page follow-up or a different field).
-- STATIC-EMAIL - plain server-rendered HTML with emails in the source (parseable, watch for bot-blocking).
-- SPA/OTHER - JavaScript-rendered or non-WP; needs endpoint-sniffing or a headless browser.
-- BOT-RESTRICTED - actively returns "Access Restricted" to automated requests; must be polite / may be off-limits.
-- TODO - not yet investigated.
+## Sources that cover more than one school
 
-| School / portal | Host | Status | Notes |
-|---|---|---|---|
-| Physical Sciences | ps.uci.edu | **DONE** | WP REST `/wp/v2/fprofile`, 271 profiles, email in `acf.fprofile_cinfo`. Covers Math, Physics & Astronomy, Chemistry, Earth System Science. |
-| Info & Computer Sciences (ICS/CS) | ics.uci.edu / www.ics.uci.edu | **SPA/OTHER + BOT-RESTRICTED** | Modern `ics.uci.edu` is WordPress but exposes **no** people custom-post-type. Legacy `www.ics.uci.edu/faculty/` has ~18 emails in static HTML but returns "Access Restricted" on repeat hits - needs a careful, low-rate adapter. Highest-value dept for this product; prioritize. |
-| Biological Sciences | www.bio.uci.edu | **DONE** | Emails are not in the WP REST post type (`ucibiosci_faculty` has empty ACF) or on profile pages. The directory page's own endpoint `/wp-json/ucibiosci/v1/faculty` returns HTML cards with title, department and email. 244 people as of 2026-12-22: 175 current, 59 emeritus, 10 previous faculty (skipped, no email). Covers all five departments. |
-| Public Health | publichealth.uci.edu | **API-NO-EMAIL** | WP `/wp/v2/cpsc_directory`, ~160 items, but email not in default fields. Needs ACF exposure or profile-page follow-up. |
-| Pharmacy | pharmsci.uci.edu | **TODO (WP-ish)** | WP `/wp/v2/cpsc_directory`, ~76 items; confirm email field. |
-| Nursing | nursing.uci.edu | **TODO (WP-ish)** | `/wpcom/v2/profile` seen; confirm faculty + email. |
-| Engineering (Samueli) | engineering.uci.edu | **SPA/OTHER** | No usable WP JSON from a plain fetch. Needs endpoint-sniff or headless. |
-| Social Sciences | socsci.uci.edu | **SPA/OTHER** | No usable WP JSON. |
-| Social Ecology | socialecology.uci.edu | **SPA/OTHER** | No usable WP JSON. |
-| Humanities | humanities.uci.edu | **SPA/OTHER** | wp-json root not valid JSON on fetch; investigate. |
-| Business (Merage) | merage.uci.edu | **SPA/OTHER** | No usable WP JSON. |
-| Education | education.uci.edu | **SPA/OTHER** | No usable WP JSON. |
-| Arts (CTSA) | arts.uci.edu | **SPA/OTHER** | No usable WP JSON. |
-| Law | law.uci.edu | **SPA/OTHER** | No usable WP JSON. |
-| Medicine (SOM) | som.uci.edu | **SPA/OTHER** | No usable WP JSON; largest faculty body, likely the hardest. |
+| Source | Gives | Allowed? |
+|---|---|---|
+| [General Catalogue faculty list](https://catalogue.uci.edu/faculty/) | Every listed faculty member's name, title and departments, on one page (2,489 people). No emails. | Yes |
+| [Faculty Profile System](https://faculty.uci.edu/about) | Name, post and email, one search per person. UCI describes it as a way for students and others to find and contact faculty. Faculty add themselves, so it has roughly half of them. | Yes. No robots.txt. Use name searches only: a department search took over 50 seconds. |
+| Campus directory, directory.uci.edu | Everyone's email | **No.** robots.txt closes the whole site to bots. |
 
-## Method notes
-- The first-pass SPA labels are from a crude probe and are likely too pessimistic - ICS turned out to be WordPress once looked at properly. Each "SPA/OTHER" deserves a real check: inspect the page's network calls (its own backend JSON), look for `__NEXT_DATA__`/embedded JSON, or try the school's `/wp-json/` with the correct custom-post-type name before deciding a headless browser is needed.
-- Respect `robots.txt` and any "Access Restricted" signal. Identify requests, keep volume low, cache aggressively (the roster changes slowly - refresh monthly, not per-run).
-- Where a school aggregates its departments (like Physical Sciences), a single portal can cover several departments at once - prefer these.
+## Schools
 
-## Go / no-go for all-UCI in 4 weeks
-The number of SPA/OTHER portals that resist a cheap adapter is the gating variable. If, after a focused pass, several large schools (Engineering, Medicine, Social Sciences) still require bespoke headless crawlers, the pragmatic launch is the clean-API schools first (Physical Sciences + confirmed WP schools) with the rest added as adapters land - without abandoning the all-UCI end goal.
+"Catalogue + ..." means `backend/pipeline/roster/adapters/catalogue.py`: names from the
+Catalogue, emails from the page named, then from the Faculty Profile System.
+
+| School | Source | Notes |
+|---|---|---|
+| Physical Sciences | Own adapter | WP REST `/wp/v2/fprofile` on ps.uci.edu, email in `acf.fprofile_cinfo`. |
+| Biological Sciences | Own adapter | `/wp-json/ucibiosci/v1/faculty` on www.bio.uci.edu returns HTML cards with title, department and email. |
+| Information & Computer Sciences | Catalogue + Profile System only | **ics.uci.edu is off limits.** Its robots.txt tells Claude's crawler to stay out and closes `/people` to every bot. To fill the missing emails, ask the school for a list. |
+| Engineering | Catalogue + [directory](https://engineering.uci.edu/directory/index.php) | One HTML table with emails. |
+| Social Sciences | Catalogue + [directory](https://www.socsci.uci.edu/faculty-directory.php) | One HTML table with emails. |
+| Business (Merage) | Catalogue + [directory](https://merage.uci.edu/research-faculty/faculty-directory/index.html) | One HTML table with emails. |
+| Social Ecology | Catalogue + [directory](https://socialecology.uci.edu/faculty) | One page of cards with emails. |
+| Education | Catalogue + Profile System only | robots.txt closes `/our-faculty.html` and `/faculty.html`. |
+| Humanities | Catalogue + a `/core-faculty` page per department | The school-wide faculty page has no emails. |
+| Arts (Claire Trevor) | Catalogue + [people page](https://www.arts.uci.edu/people) | One HTML table with emails. |
+| Law | Catalogue + [faculty page](https://www.law.uci.edu/faculty/) | Emails end in `law.uci.edu`. |
+| Public Health | Catalogue + [faculty page](https://publichealth.uci.edu/about/our-faculty/) | Cards with emails. |
+| Pharmacy | Catalogue + [faculty page](https://pharmsci.uci.edu/about/our-faculty/) | Cards with emails; same plugin as Public Health. |
+| Nursing | Catalogue + Profile System only | The faculty page shows no emails. |
+| Medicine | Catalogue + Profile System only | The school's directory has 199 pages and no emails. |
+
+## Who is left out
+
+- Emeritus faculty, and anyone the Faculty Profile System or a school directory lists as emeritus or former.
+- Lecturers, adjunct and visiting faculty, and clinical-only posts, in the schools read from the Catalogue. These posts do not normally come with a research group a student could join. The rule is `NOT_RESEARCH_RE` in `catalogue.py`.
+- Anyone without an email, or whose name fits two different people in the email source.
+
+## Keeping within the rules
+
+- Check robots.txt before adding a site, and respect any "Access Restricted" signal.
+- Requests go one at a time, 1.5 seconds apart, and are cached. The roster changes slowly, so refresh it monthly at most.
+- No person's name or address is sent to the sites.
