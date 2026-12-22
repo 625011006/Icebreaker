@@ -22,6 +22,8 @@ This file is the practical "how it works and how to run it" companion.
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
 - Roster for the School of Biological Sciences: 158 more current faculty across its five departments. Another 17 hold joint appointments and are listed under Physical Sciences.
+- Roster for the other 13 UCI schools: 965 more research faculty, for 1,305 in total (built 2026-12-22). They have no papers or summaries yet, so the website does not show them until those steps are run.
+  Computer Science, Informatics and Statistics are the thinnest: 40 of 98 people, because the ICS site is closed to bots and UCI's public profile site has emails for under half of them.
 - Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for 325 of the 328 professors with a usable paper (26 are flagged as too thin to ask about). The AI declined the other 3 (Sheryl Tsai, Grant MacGregor, Thomas Edward Lane); their drafts work without one. Generated on your machine, not committed.
@@ -29,7 +31,7 @@ Working today:
 - Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors and drafts follow the student, and you can see sign-ups and daily use.
 
 Not built yet:
-- The other ~12 UCI schools (only Physical Sciences and Biological Sciences have roster adapters so far).
+- Papers and summaries for the 13 schools added on 2026-12-22. See "Before matching the new schools" below.
 - The last 5 Physical Sciences professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
 - The last 7 in Biological Sciences: James Emerson, Matthew Evans, Audrey Chen Lew, Star Lee, Chenghan Li, Huixin Xu, Guiyun Yan.
@@ -66,10 +68,10 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 ## Repo map
 
 - `data/professors.csv` - the roster: real faculty with verified emails. Generated. Safe to open in Excel.
-- `data/portal_catalogue.md` - status of all 14 UCI school websites and how hard each is to pull faculty from.
+- `data/portal_catalogue.md` - which source each of the 15 UCI schools' faculty come from, and which sites we may not read.
 - `data/professors_enriched.json` / `.csv` - roster joined with OpenAlex research data. Generated, git-ignored, regenerate locally.
 - `data/professors_summarized.json` - enriched data plus grounded AI summaries. Generated, git-ignored.
-- `backend/pipeline/roster/` - builds the roster from UCI school sites. One adapter per school; Physical Sciences and Biological Sciences are done.
+- `backend/pipeline/roster/` - builds the roster from UCI school sites. Physical and Biological Sciences have their own adapters; `adapters/catalogue.py` reads all the others.
 - `backend/roster/build_roster.py` - the older roster script. Physical Sciences only.
 - `backend/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
 - `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Sonnet.
@@ -107,6 +109,10 @@ Get a free API key first (https://openalex.org/signup, then Settings > API key) 
     python3 backend/enrich/openalex_enrich.py
     # writes data/professors_enriched.json and .csv
     # optional: pass a number to only process the first N, e.g. `python3 ... 15`
+
+Before matching the new schools, free some disk space. For the first 340 professors the saved OpenAlex answers (`data/.cache_openalex.json`) take 631 MB, so 965 more would need about 1.8 GB on top. OpenAlex's free daily allowance ($1) should cover them in about two days, by rerunning the script after midnight UTC. Summaries would cost about $2.
+
+How well matching is likely to work differs by field. Engineering, computing, medicine, public health, economics and psychology publish mostly papers with abstracts, which OpenAlex covers well. Law, history, literature and the other humanities publish mostly books, often without an abstract, so expect many people there without a usable paper. In the arts most work is performances and exhibitions, so expect few matches.
 
 Generate grounded summaries (needs an Anthropic API key):
 
@@ -164,7 +170,7 @@ Hosting (free tier) and email (students send via `mailto:` from their own accoun
 1. Backfill the remaining Physical Sciences matches. Done, except for the 5 people listed under Current status.
 
 2. Add more school adapters.
-   Go from 1 school to all 14. See `data/portal_catalogue.md` for which are easy (have a JSON feed) versus hard (need more work). ICS/Computer Science is high value and one of the harder ones.
+   Done: all 15 schools are in the roster. The main gap is emails for ICS faculty; see `data/portal_catalogue.md`.
 
 3. Wire the AI summaries. Done for both schools with Claude Sonnet, grounded only on the real abstract. Rerun the script when a school is added.
 
