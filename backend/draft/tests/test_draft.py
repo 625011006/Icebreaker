@@ -116,9 +116,15 @@ class DraftTest(unittest.TestCase):
 
     def test_warnings(self):
         self.assertEqual(draft(paper(FOUND)).warning, "")
-        loose = draft(paper(FOUND), interest="glaciers, medicine and poetry")
+        loose = draft(paper(FOUND), interest="glaciers for medicine and poetry")
         self.assertIn("only mentions glaciers", loose.warning)
         self.assertIn("formula", draft(paper(FOUND, title="Glaciers in $Z^n$")).warning)
+
+    def test_a_list_of_topics_gives_a_draft_about_the_one_that_fits(self):
+        d = draft(paper(FOUND), interest="poetry, glaciers and medicine")
+        self.assertIn("I'm interested in glaciers", d.body)
+        self.assertNotIn("poetry", d.body)
+        self.assertEqual(d.warning, "")
 
     def test_professor_without_papers(self):
         d = draft(interest="earth", confidence="none")

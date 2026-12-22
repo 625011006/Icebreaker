@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ..engine import DATA, Matcher, load_professors, tokenize
+from ..engine import DATA, Matcher, load_professors, split_topics, tokenize
 from ..eval import GOLDEN, evaluate
 from ..profile import build_documents
 from ..related import load_related, related_words
@@ -150,6 +150,40 @@ class MatcherTest(unittest.TestCase):
         near = dict(related_words(load_related(), "melt"))
         self.assertGreater(near["melting"], 0.75)
         self.assertEqual(related_words(load_related(), "qqqq"), [])
+
+    def test_only_plain_lists_are_split(self):
+        self.assertEqual(split_topics("AI, stock market and geopolitics"),
+                         ["AI", "stock market", "geopolitics"])
+        for one in ("how animals run, jump and swim", "ice and snow", "AI", "AI,", ", ,"):
+            self.assertEqual(split_topics(one), [], one)
+
+    def test_each_topic_of_a_list_gets_its_best_person_first(self):
+        # Added up, four professors with "ice" in every paper would hide Eve.
+        ice = [prof(f"P{n} X", *[paper("Ice", "ice ice")] * 5) for n in range(4)]
+        eve = prof("Eve Y", paper("Coral", " ".join(f"w{n}" for n in range(200))))
+        m = Matcher([*ice, eve]).match("ice, coral, volcanoes", k=9)
+        self.assertEqual([x.topic for x in m if x.score >= 1], ["ice"] * 4 + ["coral"])
+        self.assertEqual(m[-1].matched_terms, ["coral"])
+
+    def test_a_topic_with_an_unknown_word_finds_nobody_in_a_list(self):
+        dna = prof("Ann X", paper("DNA coding"))
+        m = Matcher([dna, BEN])
+        self.assertEqual([x.name for x in m.match("agentic coding, reefs")], ["Ben Two"])
+        # Alone, a half-known search is better than an empty page.
+        self.assertEqual([x.name for x in m.match("agentic coding")], ["Ann X"])
+
+    def test_a_known_phrase_needs_all_its_words(self):
+        soil = prof("Ann X", *[paper("Carbon stock of soil")] * 5)
+        money = prof("Bob X", paper("A stock market crash"))
+        m = Matcher([soil, money])
+        self.assertEqual([x.name for x in m.match("stock market")], ["Bob X"])
+        self.assertEqual(len(m.match("market of stock")), 2)
+
+    def test_abbreviations_stand_for_their_phrase(self):
+        units = prof("Ann X", paper("A dose of 5 mL", "Learning machine."))
+        learn = prof("Bob X", paper("Machine learning"))
+        self.assertEqual([(x.name, x.matched_terms) for x in Matcher([units, learn]).match("ML")],
+                         [("Bob X", ["machine learning"])])
 
     def test_k_limits_results(self):
         self.assertEqual(len(Matcher([ADA, BEN]).match("mathematics", k=1)), 1)

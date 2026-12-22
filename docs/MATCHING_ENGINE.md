@@ -290,6 +290,31 @@ Versions 1 and 2 looked better on the queries they were tuned on (0.85 to 1.00, 
 
 Averaging word vectors over a whole paper was also tried and scored far lower alone (0.57) and no better combined. A sentence model such as MiniLM (Step 4) has not been tried. Before trying one, collect queries from real students: every query in `golden.json` has now been seen, and most were written by Claude.
 
+### Step 8: lists of topics and abbreviations
+
+**Status (Dec 2026): done.** The first four real student answers were all short lists of separate topics, not sentences:
+
+- "AI, stock market, geopolitics"
+- "ML, neural networks, agentic coding"
+- "Nuclear energy, drugs, AI"
+- "Propulsion, aerodynamics, fluid dynamics"
+
+What that changed:
+
+- **Each topic is scored on its own**, and the best people for each come first. Added up, one topic hid the others: "AI, stock market, geopolitics" put soil carbon stocks first. A list needs a comma, semicolon or new line, and no filler words.
+- **A topic that papers use as a phrase needs all its words.** "Stock market" no longer finds carbon stocks.
+- **In a list, a topic with a word no paper has finds nobody**, so "agentic coding" doesn't bring up DNA coding.
+- **AI, ML, LLM and NLP stand for the words papers spell out.** "ML" used to find monolayers.
+
+Four answers are too few to score. To check lists more widely, the 12 golden queries of up to three words with no filler were joined into every list of two and three. The share of lists where every topic had an expected professor in the top 5:
+
+| Lists | Before | After |
+|---|---|---|
+| 66 of two topics | 0.70 | 0.86 |
+| 220 of three topics | 0.27 | 0.67 |
+
+The 65 golden queries score exactly as before.
+
 ## Pitfalls (learned from this repo, not generic)
 
 - **Never call OpenAlex at query time.** The first demo did; that pattern must not come back. Rate limits are already the pipeline's scarcest resource.

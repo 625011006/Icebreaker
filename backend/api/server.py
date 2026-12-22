@@ -22,8 +22,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from backend.draft.email_draft import clean, random_drafts
-from backend.match.engine import (CODE_NAME, DATA, Match, Matcher, Meanings, load_professors,
-                                  mentioned, tokenize)
+from backend.match.engine import (CODE_NAME, DATA, Match, Matcher, Meanings, count_terms,
+                                  load_professors, mentioned, tokenize)
 from backend.match.profile import build_documents, paper_text
 from backend.match.related import load_related
 
@@ -140,8 +140,12 @@ class Site:
 
     @staticmethod
     def _paper(paper: dict, meanings: Meanings) -> dict:
-        asked = {term for terms in meanings.values() for term in terms}
-        return {"title": highlight(clean(paper.get("title")), asked),
+        title = clean(paper.get("title"))
+        # The words of a phrase, as "machine learning" for "ML", only count together.
+        in_title = count_terms(tokenize(title))
+        asked = {word for terms in meanings.values() for term in terms
+                 if term in in_title for word in term.split()}
+        return {"title": highlight(title, asked),
                 "year": paper.get("year"),
                 "url": web_link(paper.get("doi")),
                 "words": mentioned(meanings, paper_text(paper))}
