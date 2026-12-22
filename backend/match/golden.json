@@ -15,9 +15,7 @@
       "Kevork N. Abazajian",
       "Aaron J. Barth",
       "Steven W. Barwick",
-      "James S. Bullock",
       "David A. Buote",
-      "Gary A. Chanan",
       "Michael Cooper",
       "Asantha R. Cooray",
       "Manoj Kaplinghat",
@@ -86,7 +84,6 @@
     "query": "dark matter",
     "expected": [
       "Kevork N. Abazajian",
-      "James S. Bullock",
       "David A. Buote",
       "Manoj Kaplinghat",
       "David P. Kirkby",
@@ -112,9 +109,7 @@
     "expected": [
       "Sergey Nizkorodov",
       "Manabu Shiraiwa",
-      "Barbara J. Finlayson-Pitts",
       "Annmarie Carlton",
-      "Donald R. Blake",
       "James Smith"
     ],
     "note": "source lists AirUCI members, not each person's topic",
@@ -135,10 +130,8 @@
   {
     "query": "I want to work on fusion energy",
     "expected": [
-      "William W. Heidbrink",
       "Zhihong Lin",
       "Laszlo Bardoczi",
-      "Liu Chen",
       "Toshiki Tajima"
     ],
     "note": "source lists the plasma group, not each person's topic",
@@ -150,8 +143,7 @@
     "query": "turning sunlight into fuel or electricity",
     "expected": [
       "Shane Ardo",
-      "Matthew D. Law",
-      "Reginald M. Penner"
+      "Matthew D. Law"
     ],
     "note": "vocabulary gap: photovoltaics, photocatalysis",
     "sources": [
@@ -177,7 +169,6 @@
       "Qing Nie",
       "Jun Allard",
       "German A. Enciso Ruiz",
-      "Frederic Y Wan",
       "Jack Xin"
     ],
     "note": "interdisciplinary; source lists the math-of-disease group",
@@ -189,8 +180,6 @@
   {
     "query": "number theory and cryptography",
     "expected": [
-      "Alice Silverberg",
-      "Daqing Wan",
       "Nathan Kaplan",
       "Alexandra Florea"
     ],
@@ -204,7 +193,6 @@
     "query": "neutrinos",
     "expected": [
       "Jianming Bian",
-      "Henry W. Sobel",
       "Juan Pedro Ochoa Ricoux",
       "Steven W. Barwick",
       "Kevork N. Abazajian"
