@@ -246,6 +246,8 @@ Re-run the eval. Keep the hybrid only if the number moves.
 
 ### Step 5 — wire it in
 
+**Status (Dec 2026): the demo is done.** Drafts come from `backend/draft/email_draft.py`, which uses the best matching paper. `api/` is not built yet.
+
 - Replace the OpenAlex search in `backend/demo/find_professors.py` with `load_matcher().match(interest)` — the demo gets faster, offline, and rate-limit-proof, and now shows verified emails and grounded summaries.
 - When `api/` gets built, `GET /match?interest=...&k=5` is a thin serialization of `Matcher.match`. The Matcher loads once at startup; per-query work is milliseconds.
 
@@ -265,7 +267,7 @@ That clears the 0.8 bar without embeddings. The remaining misses are "nonlinear 
 
 ## Pitfalls (learned from this repo, not generic)
 
-- **Never call OpenAlex at query time.** The demo currently does; that pattern must not survive into the product. Rate limits are already the pipeline's scarcest resource.
+- **Never call OpenAlex at query time.** The first demo did; that pattern must not come back. Rate limits are already the pipeline's scarcest resource.
 - **Don't index low-confidence paper text.** Wrong-person matches are the disambiguation problem re-imported through the back door.
 - **Generated index files don't get committed** — same rule as `professors_enriched.json`. Commit the scripts.
 - **Keep `anthropic`, `sentence-transformers`, `numpy` out of the roster/enrich path.** The stdlib-only property of the scraping pipeline is worth preserving; new deps belong to the match/summarize layer only.

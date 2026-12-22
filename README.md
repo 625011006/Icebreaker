@@ -13,6 +13,8 @@ backend/     Python data pipeline (no web framework)
   roster/       build the faculty list + emails from UCI school sites
   enrich/       join each professor to their research (OpenAlex)
   summarize/    generate grounded summaries + questions (Claude Haiku)
+  match/        rank professors for a student's interest
+  draft/        write the email around the paper that matched
   demo/         CLI: interest -> matched professors + drafted email
 data/         source + generated data (professors.csv, portal_catalogue.md, ...)
 frontend/     student-facing web app (not built yet)
@@ -31,7 +33,7 @@ Run from the repo root.
 python3 backend/roster/build_roster.py                 # -> data/professors.csv
 python3 backend/enrich/openalex_enrich.py              # -> data/professors_enriched.json (needs a free OPENALEX_API_KEY)
 python3 backend/summarize/generate_summaries.py         # -> data/professors_summarized.json (needs ANTHROPIC_API_KEY)
-python3 backend/demo/find_professors.py "computer vision"   # try the core loop
+python3 backend/demo/find_professors.py "black holes and galaxies"   # try the core loop
 ```
 
 ## Status
