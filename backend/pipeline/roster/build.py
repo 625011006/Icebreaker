@@ -16,6 +16,7 @@ import argparse
 import csv
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 from .adapters import ADAPTERS
@@ -31,6 +32,13 @@ SAME_PERSON = {
     # Elizabeth Bess (Chemistry; Molecular Biology and Biochemistry). Which
     # address is current is unconfirmed. This keeps the Physical Sciences one.
     "enbess@uci.edu": "elizabeth.bess@uci.edu",
+    # Michael T. Green (Chemistry; Molecular Biology and Biochemistry). Same doubt.
+    "michatg1@uci.edu": "m.green@uci.edu",
+    # John S. Lowengrub (Mathematics; Systems Biology).
+    "lowengrb@math.uci.edu": "jlowengr@uci.edu",
+    # James S. Nowick (Chemistry; Molecular Biology and Biochemistry). The Physical
+    # Sciences site gives an address that does not fit his name.
+    "rdnewman@uci.edu": "jsnowick@uci.edu",
 }
 
 
@@ -95,6 +103,8 @@ def dedupe(profs: list[Professor]) -> list[Professor]:
         if key in seen:
             continue
         seen.add(key)
+        if prof.email.strip().lower() in SAME_PERSON:
+            prof = replace(prof, email=key)
         out.append(prof)
     return out
 

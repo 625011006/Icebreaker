@@ -94,7 +94,8 @@ DEPT_FIELDS = {
          "Agricultural and Biological Sciences"},
         {"Medicine", "Neuroscience", "Immunology and Microbiology", "Chemistry",
          "Engineering", "Materials Science", "Physics and Astronomy",
-         "Mathematics", "Computer Science"}),
+         "Mathematics", "Computer Science",
+         "Environmental Science"}),  # e.g. effects of pollutants on development
     "Ecology and Evolutionary Biology": (
         {"Agricultural and Biological Sciences", "Environmental Science",
          "Biochemistry, Genetics and Molecular Biology"},
