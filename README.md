@@ -17,7 +17,9 @@ backend/     Python data pipeline (no web framework)
   draft/        write the email around the paper that matched
   demo/         CLI: interest -> matched professors + drafted email
 data/         source + generated data (professors.csv, portal_catalogue.md, ...)
-frontend/     student-facing web app (not built yet)
+  api/          answers the website's questions, on this computer only
+frontend/     student-facing website (Next.js)
+start.py      starts the website and the matching engine together
 docs/         project guide
 ```
 
@@ -36,8 +38,20 @@ python3 backend/summarize/generate_summaries.py         # -> data/professors_sum
 python3 backend/demo/find_professors.py "black holes and galaxies"   # try the core loop
 ```
 
+## Run the website
+
+Needs [Node.js](https://nodejs.org) (the LTS version) and the data files from the
+steps above. From the repo root:
+
+```
+python3 start.py
+```
+
+Then open http://localhost:3000. Press Ctrl+C in Terminal to stop it. Only your own
+computer can open it, and it never sends email.
+
 ## Status
 
 Physical Sciences (Math, Physics, Chemistry, Earth System Science) is covered end
-to end. Other UCI schools and the web app are next. See the project guide for
+to end. The website runs locally and isn't online yet. Other UCI schools are next. See the project guide for
 details and the current roadmap.

@@ -51,6 +51,22 @@ class DraftTest(unittest.TestCase):
         self.assertIs(match.matched_papers[0], short)
         self.assertIs(draft_email(match, interest).paper, long)
 
+    def test_professor_whose_papers_do_not_match(self):
+        prof = {"name": "Ada One", "confidence": "high", "papers": [paper("Reefs.")]}
+        with_papers = draft_email(Matcher([prof]).rank("volcanoes")[0], "volcanoes")
+        self.assertIn("None of this professor's papers", with_papers.warning)
+        self.assertIn("Say what you want to research",
+                      draft_email(Matcher([prof]).rank("")[0], "").warning)
+        without = draft_email(Matcher([{**prof, "confidence": "low"}]).rank("")[0], "")
+        self.assertIn("no confirmed papers", without.warning)
+        self.assertIn("I'm interested in [your research interest]", without.body)
+
+    def test_blanks_leave_out_brackets_from_the_paper(self):
+        d = draft(paper(FOUND, title="A [2+2] route to glaciers"))
+        self.assertIn("[skills]", d.blanks)
+        self.assertNotIn("[2+2]", d.blanks)
+        self.assertEqual(d.blanks.count("[your name]"), 1)
+
     def test_authorship_wording(self):
         self.assertIn("In it, you find that", draft(paper(FOUND, author_count=1)).body)
         self.assertIn('a paper you co-wrote, "Glaciers"',

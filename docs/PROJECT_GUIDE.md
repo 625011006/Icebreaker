@@ -24,12 +24,13 @@ Working today:
 - Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for the 177 professors with a usable paper (13 are flagged as too thin to ask about). Generated on your machine, not committed.
+- A website that runs on your own computer: say what you want to research, see matching professors and their papers, and edit a draft email. It never sends anything.
 
 Not built yet:
 - The other ~13 UCI schools (only Physical Sciences has a roster adapter so far).
 - The last 5 professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
-- A real database, a website, and in-app sending.
+- A real database, a public address for the website, and student onboarding (major, year).
 
 There is no database yet.
 Everything is flat files (CSV and JSON) produced by scripts.
@@ -70,7 +71,9 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/match/` - the matching engine: ranks professors for a research interest.
 - `backend/draft/email_draft.py` - writes the email around the paper that matched. No AI needed; it uses the AI-written question when there is one for that same paper.
 - `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
-- `frontend/` - the student-facing web app (not built yet).
+- `backend/api/server.py` - answers the website's questions using the matching engine and the email drafts.
+- `frontend/` - the student-facing website.
+- `start.py` - starts the website and the matching engine together.
 - `docs/PROJECT_GUIDE.md` - this file.
 
 Generated data files are git-ignored on purpose.
@@ -107,6 +110,12 @@ Try the discovery demo (any research interest):
 
     python3 backend/demo/find_professors.py "black holes and galaxies"
     # needs data/professors_enriched.json; it only drafts, it never sends
+
+Run the website (needs Node.js from https://nodejs.org):
+
+    python3 start.py
+    # then open http://localhost:3000; Ctrl+C stops it
+    # restart it after you regenerate the data files
 
 ## Known issues and gotchas
 
@@ -146,8 +155,8 @@ Hosting (free tier) and email (students send via `mailto:` from their own accoun
 
 3. Wire the AI summaries. Done for Physical Sciences with Claude Sonnet, grounded only on the real abstract. Rerun the script when a school is added.
 
-4. Build the app.
-   Onboarding, matching, the professor detail view, the draft editor, and `mailto:` send. This is the last piece and the most standard - do it once the data is solid.
+4. Build the app. The first version is done: matching, the professor page and the draft editor.
+   Still to do: onboarding, and putting it online.
 
 ## Keeping data fresh (when we get there)
 
