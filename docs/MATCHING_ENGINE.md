@@ -249,7 +249,7 @@ Re-run the eval. Keep the hybrid only if the number moves.
 **Status (Dec 2026): the demo is done.** Drafts come from `backend/draft/email_draft.py`, which uses the best matching paper. `api/` is not built yet.
 
 - Replace the OpenAlex search in `backend/demo/find_professors.py` with `load_matcher().match(interest)` — the demo gets faster, offline, and rate-limit-proof, and now shows verified emails and grounded summaries.
-- When `api/` gets built, `GET /match?interest=...&k=5` is a thin serialization of `Matcher.match`. The Matcher loads once at startup; per-query work is milliseconds.
+- `api/` answers from `data/search.db`, which `backend/match/build_index.py` makes from the professor data. Papers and the word index stay on disk, so 1,700 professors need about 55 MB of memory and 0.1 seconds a search. Both kinds of index in `backend/match/index.py` give exactly the same results.
 
 ### Step 6 — the biggest quality lever: widen the profiles
 

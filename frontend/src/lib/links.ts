@@ -10,6 +10,10 @@ export type View = {
   saved: boolean;
 };
 
+/**
+ * The link to a view. It is all behind a "#", which browsers never send to the server,
+ * so what students search for doesn't end up in anyone's logs.
+ */
 export function link({ q, school, department, p, saved }: Partial<View>) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
@@ -17,17 +21,17 @@ export function link({ q, school, department, p, saved }: Partial<View>) {
   if (department) params.set("department", department);
   if (p) params.set("p", p);
   if (saved) params.set("list", "saved");
-  const query = params.toString();
-  return query ? `/?${query}` : "/";
+  return `#${params}`;
 }
 
-/** Where to go after signing in. Anything that isn't a page here becomes the home page. */
-export function pageOnThisSite(next: string | null, origin: string): URL {
-  const home = new URL("/", origin);
-  try {
-    const url = new URL(next ?? "/", origin);
-    return url.origin === home.origin ? url : home;
-  } catch {
-    return home;
-  }
+export function readLink(hash: string): View {
+  const params = new URLSearchParams(hash.replace(/^#/, ""));
+  const one = (name: string) => params.get(name)?.trim() ?? "";
+  return {
+    q: one("q"),
+    school: one("school"),
+    department: one("department"),
+    p: one("p"),
+    saved: one("list") === "saved",
+  };
 }

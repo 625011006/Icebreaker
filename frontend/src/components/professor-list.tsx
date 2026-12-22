@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -17,18 +16,53 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { School } from "@/lib/api";
+import type { School, SearchResult } from "@/lib/api";
+import { ask, useAnswer } from "@/lib/ask";
 import { type View, link } from "@/lib/links";
 import { useSaved } from "@/lib/saved";
 import { hasAccounts } from "@/lib/supabase/keys";
 import { StarButton } from "./star-button";
 
 /** What one row needs. `note` says why the professor is in the list. */
-export type Row = { id: string; name: string; department: string; note?: string };
+type Row = { id: string; name: string; department: string; note?: string };
 
 const TOP = 5;
+const PAGE = 50; // how many more professors each press of "Show more" brings
 const EVERY = "all"; // a select item can't have an empty value
+
+const go = (view: Partial<View>) => {
+  window.location.hash = link(view);
+};
+
+/** Everything the list and the page need from one search. */
+export function useSearch({ q, school, department }: View) {
+  const about = JSON.stringify([q, school, department]);
+  const [more, setMore] = useState({ about, limit: PAGE });
+  const limit = more.about === about ? more.limit : PAGE;
+  const question = { interest: q, school, department, limit };
+  const answer = useAnswer<typeof question, SearchResult>("search", question)!;
+  const before = answer?.status === "loading" ? answer.before : undefined;
+  const sameList =
+    before &&
+    JSON.stringify([
+      before.question.interest,
+      before.question.school,
+      before.question.department,
+    ]) === about;
+  return {
+    status: answer?.status ?? "loading",
+    /** Stays while more of the same list is on its way. */
+    found:
+      answer?.status === "ready" ? answer.data : sameList ? before.data : undefined,
+    schools: answer?.status === "ready" ? answer.data.schools : (before?.data.schools ?? []),
+    showMore: () => setMore({ about, limit: limit + PAGE }),
+    retry: () => void ask("search", question),
+  };
+}
+
+type Search = ReturnType<typeof useSearch>;
 
 function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
   return (
@@ -43,8 +77,10 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
               open ? "bg-muted shadow-[inset_4px_0_0_var(--primary)]" : ""
             }`}
           >
-            <Link
+            <a
               href={link({ ...view, q, p: row.id })}
+              // On a phone the professor takes the place of the list.
+              onClick={() => requestAnimationFrame(() => window.scrollTo(0, 0))}
               aria-current={open ? "true" : undefined}
               className="min-w-0 flex-1 py-3 pl-5"
             >
@@ -53,7 +89,7 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
               {row.note && (
                 <span className="block text-sm text-muted-foreground">{row.note}</span>
               )}
-            </Link>
+            </a>
             <StarButton
               professor={{
                 id: row.id,
@@ -70,7 +106,6 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
 }
 
 function Filters({ view, schools }: { view: View; schools: School[] }) {
-  const router = useRouter();
   const shown = view.school
     ? schools.filter((s) => s.name === view.school)
     : schools;
@@ -81,7 +116,7 @@ function Filters({ view, schools }: { view: View; schools: School[] }) {
         value={view.school || EVERY}
         // The chosen department may not exist in the new school, so it is cleared.
         onValueChange={(school) =>
-          router.push(link({ ...view, school: value(school), department: "" }))
+          go({ ...view, school: value(school), department: "" })
         }
       >
         <SelectTrigger aria-label="School" className="w-full">
@@ -99,7 +134,7 @@ function Filters({ view, schools }: { view: View; schools: School[] }) {
       <Select
         value={view.department || EVERY}
         onValueChange={(department) =>
-          router.push(link({ ...view, department: value(department) }))
+          go({ ...view, department: value(department) })
         }
       >
         <SelectTrigger aria-label="Department" className="w-full">
@@ -131,56 +166,79 @@ function Heading({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Results({
-  view,
-  matches,
-  others,
-}: {
-  view: View;
-  matches: Row[];
-  others: Row[];
-}) {
-  if (matches.length === 0)
+function Results({ view, search }: { view: View; search: Search }) {
+  const { found, status } = search;
+  if (!found)
+    return (
+      <p role="status" className="px-5 py-6 text-muted-foreground">
+        {status === "failed" ? "The list couldn’t be loaded." : "Searching…"}
+      </p>
+    );
+  const rows = found.people.map(({ id, name, department, papers, matched_terms }): Row => ({
+    id,
+    name,
+    department,
+    note:
+      matched_terms &&
+      (papers?.length
+        ? `Mentions ${matched_terms.join(", ")}`
+        : "Only the name or department matches"),
+  }));
+  const showMore = found.listed > rows.length && (
+    <div className="px-5 py-4">
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-full"
+        disabled={status === "loading"}
+        onClick={search.showMore}
+      >
+        {status === "loading"
+          ? "Loading…"
+          : `Show ${Math.min(PAGE, found.listed - rows.length)} more`}
+      </Button>
+    </div>
+  );
+  if (found.matching === 0)
     return (
       <>
         <Heading>
-          {others.length} {others.length === 1 ? "professor" : "professors"}
+          {found.listed} {found.listed === 1 ? "professor" : "professors"}
         </Heading>
-        <Rows rows={others} view={view} />
+        <Rows rows={rows} view={view} />
+        {showMore}
       </>
     );
-  const rest = matches.slice(TOP);
+  const rest = found.matching - TOP;
   return (
     <>
       <Heading>
-        {rest.length > 0
+        {rest > 0
           ? `Top ${TOP} matches`
-          : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`}
+          : `${found.matching} ${found.matching === 1 ? "match" : "matches"}`}
       </Heading>
-      <Rows rows={matches.slice(0, TOP)} view={view} />
-      <Accordion type="multiple">
-        {rest.length > 0 && (
+      <Rows rows={rows.slice(0, TOP)} view={view} />
+      {rest > 0 && (
+        <Accordion type="multiple">
           <AccordionItem value="rest">
             <AccordionTrigger className="px-5 text-sm">
-              {rest.length} lower-ranked{" "}
-              {rest.length === 1 ? "match" : "matches"}
+              {rest} lower-ranked {rest === 1 ? "match" : "matches"}
             </AccordionTrigger>
             <AccordionContent className="border-t pb-0">
-              <Rows rows={rest} view={view} />
+              <Rows rows={rows.slice(TOP)} view={view} />
+              {showMore}
             </AccordionContent>
           </AccordionItem>
-        )}
-        {others.length > 0 && (
-          <AccordionItem value="others">
-            <AccordionTrigger className="px-5 text-sm">
-              {others.length} without a match
-            </AccordionTrigger>
-            <AccordionContent className="border-t pb-0">
-              <Rows rows={others} view={view} />
-            </AccordionContent>
-          </AccordionItem>
-        )}
-      </Accordion>
+        </Accordion>
+      )}
+      <p className="px-5 py-4 text-sm text-muted-foreground">
+        <a
+          href={link({ school: view.school, department: view.department })}
+          className="text-primary underline underline-offset-4"
+        >
+          Browse everyone
+        </a>
+      </p>
     </>
   );
 }
@@ -213,24 +271,13 @@ function Saved({ view }: { view: View }) {
   );
 }
 
-export function ProfessorList({
-  view,
-  schools,
-  matches,
-  others,
-}: {
-  view: View;
-  schools: School[];
-  matches: Row[];
-  others: Row[];
-}) {
-  const router = useRouter();
+export function ProfessorList({ view, search }: { view: View; search: Search }) {
   const count = useSaved().length;
   return (
     <Tabs
       value={view.saved ? "saved" : "results"}
       onValueChange={(tab) =>
-        router.push(link({ ...view, saved: tab === "saved" }))
+        go({ ...view, saved: tab === "saved" })
       }
       className="gap-0"
     >
@@ -245,8 +292,8 @@ export function ProfessorList({
         </TabsList>
       </div>
       <TabsContent value="results">
-        <Filters view={view} schools={schools} />
-        <Results view={view} matches={matches} others={others} />
+        <Filters view={view} schools={search.schools} />
+        <Results view={view} search={search} />
       </TabsContent>
       <TabsContent value="saved">
         <Saved view={view} />
