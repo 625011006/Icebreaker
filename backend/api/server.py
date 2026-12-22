@@ -7,8 +7,8 @@
 
 It listens on this computer only and sends no email. The website's own server is
 the only thing that calls it, so nothing here is reachable from a browser page on
-another site. Standard library only. Data is read once, so restart it after the
-data files change.
+another site. Standard library only. When the files in data/ change, the next
+request reads them again, so new professors show up without a restart.
 """
 
 from __future__ import annotations
@@ -16,12 +16,14 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from backend.draft.email_draft import clean, draft_email
-from backend.match.engine import (Match, Matcher, Meanings, load_professors, mentioned,
-                                  tokenize)
+from backend.match.engine import (DATA, Match, Matcher, Meanings, load_professors,
+                                  mentioned, tokenize)
 from backend.match.profile import build_documents, paper_text
 from backend.match.related import load_related
 
@@ -142,20 +144,47 @@ class Site:
                 "words": mentioned(meanings, paper_text(paper))}
 
 
+class LiveSite:
+    """The Site for the files in a data folder, read again when they change."""
+
+    def __init__(self, data: Path = DATA):
+        self.data = data
+        self.lock = threading.Lock()
+        self.seen = self._files()
+        self.related = load_related()
+        self.site = Site(load_professors(data), self.related)
+
+    def _files(self) -> list[tuple]:
+        return sorted((f.name, f.stat().st_mtime_ns, f.stat().st_size)
+                      for f in self.data.glob("professors*") if f.suffix in (".json", ".csv"))
+
+    def get(self) -> Site:
+        with self.lock:
+            files = self._files()
+            if files != self.seen:
+                try:
+                    self.site = Site(load_professors(self.data), self.related)
+                    self.seen = files
+                except ValueError:
+                    pass  # a script is still writing the file: try again next time
+            return self.site
+
+
 class Handler(BaseHTTPRequestHandler):
-    site: Site  # set by make_server
+    live: LiveSite  # set by make_server
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         interest = query.get("interest", "").strip()[:MAX_INTEREST]
         prefix = "/api/professors"
+        site = self.live.get()
         if url.path == prefix:
-            self._send(200, self.site.search(interest, query.get("school", ""),
-                                             query.get("department", "")))
+            self._send(200, site.search(interest, query.get("school", ""),
+                                        query.get("department", "")))
             return
         if url.path.startswith(prefix + "/"):
-            found = self.site.professor(unquote(url.path[len(prefix) + 1:]), interest)
+            found = site.professor(unquote(url.path[len(prefix) + 1:]), interest)
             if found:
                 self._send(200, found)
                 return
@@ -173,10 +202,9 @@ class Handler(BaseHTTPRequestHandler):
         """Stay quiet: request lines would print what students type."""
 
 
-def make_server(port: int = PORT, professors: list[dict] | None = None) -> ThreadingHTTPServer:
+def make_server(port: int = PORT, data: Path = DATA) -> ThreadingHTTPServer:
     """A server ready to start. Port 0 picks any free one."""
-    site = Site(load_professors() if professors is None else professors, load_related())
-    handler = type("SiteHandler", (Handler,), {"site": site})
+    handler = type("SiteHandler", (Handler,), {"live": LiveSite(data)})
     return ThreadingHTTPServer((HOST, port), handler)
 
 
