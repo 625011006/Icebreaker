@@ -37,6 +37,20 @@ class DraftTest(unittest.TestCase):
                       "the melting of glaciers in Greenland.", d.body)
         self.assertNotIn("Coral", d.body)
 
+    def test_prefers_the_paper_with_more_of_the_students_words(self):
+        # The matcher ranks the short paper first: "greenland" is rare and the
+        # text is short. It misses "melting" and "glaciers", so the draft uses
+        # the long paper that has both.
+        filler = " ".join(f"word{i}" for i in range(60))
+        short = paper("Greenland Greenland.", title="Greenland")
+        long = paper(f"Melting glaciers. {filler}", title="Ice")
+        reefs = paper("Coral reefs.", title="Coral")  # keeps "greenland" rare
+        interest = "melting glaciers in greenland"
+        match = Matcher([{"name": "Ada One", "confidence": "high",
+                          "papers": [short, long, reefs, reefs, reefs]}]).match(interest)[0]
+        self.assertIs(match.matched_papers[0], short)
+        self.assertIs(draft_email(match, interest).paper, long)
+
     def test_authorship_wording(self):
         self.assertIn("In it, you find that", draft(paper(FOUND, author_count=1)).body)
         self.assertIn('a paper you co-wrote, "Glaciers"',
