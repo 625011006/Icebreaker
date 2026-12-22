@@ -111,15 +111,19 @@ def build_profile(prof: dict) -> str:
     n = prof.get("notable") or {}
     s = prof.get("summary") or {}
     parts = [
-        prof.get("department", ""),
-        " ".join(n.get("topics") or []) * 3,   # weight: x3
-        (n.get("title") or "") * 2,            # weight: x2
+        prof.get("name"),
+        prof.get("department"),
+        # Repeat list items, not strings: "a b" * 2 is "a ba b", which glues words.
+        *(n.get("topics") or []) * 3,          # weight: x3
+        *[n.get("title")] * 2,                 # weight: x2
         s.get("research_summary") or "",
         s.get("notable_finding") or "",
         n.get("abstract") or "",
     ]
     return " ".join(p for p in parts if p)
 ```
+
+The version in the repo also applies the confidence gating below.
 
 Two policy calls to make here, explicitly:
 
