@@ -16,7 +16,7 @@ NO_MATCH, INITIAL_MATCH, FULL_MATCH = 0, 1, 2
 
 # Explicit pairs only. A prefix rule would also equate Jin/Jing and Paul/Paula.
 NICKNAMES = [
-    {"agnes", "anyes"}, {"alex", "alexander", "sasha"}, {"andrew", "andy"},
+    {"agnes", "anyes"}, {"alex", "alexander", "aleksandr", "sasha"}, {"andrew", "andy"},
     {"bill", "william", "will"}, {"bob", "rob", "robert"},
     {"chris", "christopher"}, {"dan", "daniel"}, {"dave", "david"},
     {"don", "donald"}, {"doug", "douglas"}, {"greg", "gregory"},
@@ -29,7 +29,11 @@ NICKNAMES = [
 ]
 
 # Names the UCI site spells differently from the professor's own papers.
-ROSTER_ALIASES = {"Paata Ivanisvilli": "Paata Ivanisvili"}
+ROSTER_ALIASES = {
+    "Houlin Xin": "Huolin Xin",
+    "Paata Ivanisvilli": "Paata Ivanisvili",
+    "Seu Sim": "Seunghyun Sim",
+}
 
 PARTICLES = {"van", "von", "de", "der", "den", "la", "le", "del", "di"}
 

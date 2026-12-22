@@ -76,6 +76,14 @@ class Choose(unittest.TestCase):
         chemist = candidate(works=5)
         self.assertIs(self.pick(medic, chemist)[0], chemist)
 
+    def test_neighbouring_field_needs_a_sole_candidate_with_a_record(self):
+        engineer = candidate(fields=Counter({"Engineering": 10}))
+        self.assertIs(self.pick(engineer, dept="Physics & Astronomy")[0], engineer)
+        self.assertIsNone(self.pick(engineer, candidate(fields=Counter({"Medicine": 10})),
+                                    dept="Physics & Astronomy")[0])
+        self.assertIsNone(self.pick(candidate(fields=Counter({"Engineering": 1}), works=1),
+                                    dept="Physics & Astronomy")[0])
+
     def test_two_real_rivals_are_ambiguous(self):
         best, reason = self.pick(candidate(orcid="x"), candidate(orcid="y", works=8))
         self.assertIsNone(best)

@@ -17,7 +17,8 @@ author is accepted only when all of these hold:
      at least one byline spells the first name out.
   2. UCI: that same byline is affiliated with UCI on a paper, or their public
      ORCID record lists UCI as an employer (this covers recent hires).
-  3. Field: their papers are in fields the department works in.
+  3. Field: their papers are in fields the department works in. A neighbouring
+     field is enough only when nobody else at UCI fits the name.
   4. No rival: no second, distinct author passes the same tests.
 
 OpenAlex profiles can still mix in papers by namesakes, so a paper is used only
@@ -60,11 +61,11 @@ RECENT_SINCE = date.today().year - 7
 MAX_AUTHORS = 25         # above this, one person's role in a paper is unclear
 MIN_ABSTRACT_WORDS = 40
 MIN_FIELD_SHARE = 0.5
+MIN_WORKS_IF_NEIGHBOURING = 5
 AMBIGUOUS = "two different people at UCI fit this name"
 
 # OpenAlex topic fields per department. The first set is what the department is;
-# the second is what its faculty also publish in. An author needs some papers in
-# the first and a majority in the two together.
+# the second is what its faculty also publish in. See field_fits() and choose().
 DEPT_FIELDS = {
     "Mathematics": (
         {"Mathematics", "Computer Science", "Physics and Astronomy"},
@@ -196,15 +197,16 @@ def expected_fields(prof: dict) -> tuple[set, set] | None:
     return fields
 
 
-def field_fits(fields: Counter, expected: tuple[set, set] | None) -> bool:
-    """Does a tally of paper fields look like this professor's department?"""
+def field_fits(fields: Counter, expected: tuple[set, set] | None,
+               need_core: bool = True) -> bool:
+    """Are most papers in the department's fields, with some in its core ones?"""
     if not expected:
         return True
     core, related = expected
     total = sum(n for f, n in fields.items() if f)
     in_core = sum(fields[f] for f in core)
     in_any = in_core + sum(fields[f] for f in related)
-    return in_core > 0 and in_any / total >= MIN_FIELD_SHARE
+    return total > 0 and in_any / total >= MIN_FIELD_SHARE and (in_core > 0 or not need_core)
 
 
 def at_uci(authorship: dict) -> bool:
@@ -306,6 +308,9 @@ def choose(candidates: dict[str, dict], expected) -> tuple[dict | None, str]:
     if not named:
         return None, "only initials found, so the person is uncertain"
     fitting = [c for c in named if field_fits(c["fields"], expected)]
+    if not fitting and len(named) == 1 and named[0]["works"] >= MIN_WORKS_IF_NEIGHBOURING:
+        # E.g. a physicist whose papers OpenAlex files under Engineering.
+        fitting = [c for c in named if field_fits(c["fields"], expected, need_core=False)]
     if not fitting:
         return None, "same name at UCI, but in another field"
     best = max(fitting, key=lambda c: c["works"])
