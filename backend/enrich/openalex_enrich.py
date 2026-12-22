@@ -23,8 +23,11 @@ author is accepted only when all of these hold:
 
 OpenAlex profiles can still mix in papers by namesakes, so a paper is used only
 if it can be tied to the UCI person: a UCI byline, their verified ORCID, or a
-coauthor shared with such a paper. Among those we pick one that suits an email:
-recent, cited, with a usable abstract, and led by the professor where possible.
+coauthor shared with such a paper. Those are ranked by how well they suit an
+email: recent, cited, with a usable abstract, and led by the professor where
+possible. The best is `notable`, the top few are `papers` (notable first), and
+`research_topics` counts topics over all of them, most frequent first. The
+matching engine reads `papers` and `research_topics`.
 
 confidence:
   high      - accepted author with a usable paper
@@ -60,6 +63,7 @@ API = "https://api.openalex.org"
 RECENT_SINCE = date.today().year - 7
 MAX_AUTHORS = 25         # above this, one person's role in a paper is unclear
 MIN_ABSTRACT_WORDS = 40
+MAX_PAPERS = 5           # kept per professor for matching
 MIN_FIELD_SHARE = 0.5
 MIN_WORKS_IF_NEIGHBOURING = 5
 AMBIGUOUS = "two different people at UCI fit this name"
@@ -349,8 +353,26 @@ def tied_to_uci_person(papers: list[tuple[dict, dict]], author: dict) -> list[tu
     return [wa for wa in papers if wa in sure or coauthors(wa[0], author["id"]) & known]
 
 
-def pick_paper(author: dict, person, expected) -> dict | None:
-    """Most cited usable paper, preferring recent, then led by the professor."""
+def paper_record(work: dict, authorship: dict) -> dict:
+    return {
+        "title": work["title"],
+        "year": work.get("publication_year"),
+        "doi": work.get("doi"),
+        "cited_by": work.get("cited_by_count"),
+        "topics": [t.get("display_name") for t in (work.get("topics") or [])[:3]],
+        "abstract": reconstruct_abstract(work["abstract_inverted_index"])[:900],
+        "byline": authorship.get("raw_author_name"),
+        "uci_byline": at_uci(authorship),
+        "author_count": len(work["authorships"]),
+        "led_by_professor": led(work, authorship),
+    }
+
+
+def pick_papers(author: dict, person, expected) -> tuple[list[dict], list[str]]:
+    """(best papers, topics of all usable papers), best and most frequent first.
+
+    Papers led by the professor come first, then the most cited. Recent papers
+    are preferred: older ones are used only if there is no recent one."""
     author_id = author["id"]
     base = f"author.id:{_short_id(author_id)},has_abstract:true"
     small = f"authors_count:<{MAX_AUTHORS + 1}"
@@ -363,21 +385,16 @@ def pick_paper(author: dict, person, expected) -> dict | None:
             [(w, a) for w in works if (a := usable_paper(w, author_id, person, expected))],
             author)
         if usable:
-            work, authorship = max(usable, key=lambda wa: (
-                led(*wa), wa[0].get("cited_by_count") or 0))
-            return {
-                "title": work["title"],
-                "year": work.get("publication_year"),
-                "doi": work.get("doi"),
-                "cited_by": work.get("cited_by_count"),
-                "topics": [t.get("display_name") for t in (work.get("topics") or [])[:3]],
-                "abstract": reconstruct_abstract(work["abstract_inverted_index"])[:900],
-                "byline": authorship.get("raw_author_name"),
-                "uci_byline": at_uci(authorship),
-                "author_count": len(work["authorships"]),
-                "led_by_professor": led(work, authorship),
-            }
-    return None
+            usable.sort(key=lambda wa: (led(*wa), wa[0].get("cited_by_count") or 0),
+                        reverse=True)
+            # A preprint and its published version share a title: keep the first.
+            unique = {w["title"].lower(): (w, a) for w, a in reversed(usable)}
+            best = [wa for wa in usable if unique[wa[0]["title"].lower()] == wa]
+            topics = Counter(t["display_name"] for w, _ in best
+                             for t in w.get("topics") or [] if t.get("display_name"))
+            return ([paper_record(*wa) for wa in best[:MAX_PAPERS]],
+                    [t for t, _ in topics.most_common()])
+    return [], []
 
 
 def resolve(prof: dict) -> dict:
@@ -388,7 +405,8 @@ def resolve(prof: dict) -> dict:
         **prof,
         "openalex_id": None, "openalex_name": None, "orcid": None,
         "matched_works": 0, "uci_affiliated": False,
-        "notable": None, "confidence": "none", "match_reason": "",
+        "notable": None, "papers": [], "research_topics": [],
+        "confidence": "none", "match_reason": "",
     }
 
     candidates = uci_candidates(person)
@@ -406,10 +424,12 @@ def resolve(prof: dict) -> dict:
         return result
     if best["orcid"] and orcid_lists_uci(best["orcid"]):
         best["verified_orcids"].add(_short_id(best["orcid"]))
+    papers, topics = pick_papers(best, person, expected)
     result.update(openalex_id=best["id"], openalex_name=best["name"],
                   orcid=best["orcid"], matched_works=best["works"],
                   uci_affiliated=True,
-                  notable=pick_paper(best, person, expected))
+                  notable=papers[0] if papers else None,
+                  papers=papers, research_topics=topics)
     result["confidence"] = "high" if result["notable"] else "medium"
     return result
 
@@ -429,6 +449,7 @@ def reject_shared_authors(rows: list[dict]) -> None:
             if exact != [r]:
                 r.update(openalex_id=None, openalex_name=None, orcid=None,
                          matched_works=0, uci_affiliated=False, notable=None,
+                         papers=[], research_topics=[],
                          confidence="low",
                          match_reason="author also matches another professor")
 

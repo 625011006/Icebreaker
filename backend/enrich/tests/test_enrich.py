@@ -127,6 +127,18 @@ class Resolve(unittest.TestCase):
             r = oe.resolve(self.PROF)
         self.assertEqual((r["confidence"], r["notable"]["title"]), ("high", "Led"))
 
+    def test_keeps_top_papers_and_all_topics(self):
+        papers = [work(f"Paper {i}", cites=i) for i in range(7)] + [work("PAPER 6", cites=1)]
+        for i, p in enumerate(papers):
+            p["topics"] = [{"display_name": "Common"}, {"display_name": f"Topic {i}"}]
+        with mock.patch.object(oe, "openalex", side_effect=[[work()], papers]):
+            r = oe.resolve(self.PROF)
+        self.assertEqual([p["title"] for p in r["papers"]],
+                         ["Paper 6", "Paper 5", "Paper 4", "Paper 3", "Paper 2"])
+        self.assertEqual(r["notable"], r["papers"][0])
+        self.assertEqual(r["research_topics"][0], "Common")
+        self.assertEqual(len(r["research_topics"]), 8)
+
     def test_namesakes_paper_in_a_mixed_profile_is_not_used(self):
         """The Peter Li case: right profile, but it also holds a banker's papers."""
         elsewhere = dict(insts=("I999",))
