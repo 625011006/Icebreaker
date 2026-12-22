@@ -47,6 +47,7 @@ python -m backend.pipeline.roster.tests.test_roster  # offline tests, no network
 - **1.5s minimum between requests to the same host**, honest User-Agent with a contact address.
 - **A 403/429 or "Access Restricted" body raises**, it doesn't retry. If a portal refuses, slow down or email the department — don't route around it.
 - **An empty roster is never written.** If every adapter fails, the existing CSV survives.
+- **Emeritus faculty are left out.** Both builders drop any row whose title says emeritus or emerita (`is_emeritus_title` in `models.py`), and the build output says how many.
 - **Adapters report, the runner validates.** Adapters yield whatever the portal says; `build.py` decides what's usable, so the rules live in one place and can change without re-scraping.
 
 ## Reading the coverage report

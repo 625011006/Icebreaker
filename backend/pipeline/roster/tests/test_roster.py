@@ -9,11 +9,14 @@ and the title buried under `collection-fprofile_titles`. Run with:
 
 from __future__ import annotations
 
+import csv
 import sys
+from unittest import mock
 
 from ..adapters import physical_sciences as ps
-from ..build import dedupe
+from ..build import ADAPTERS, OUTPUT, dedupe, run_adapters
 from ..models import CSV_COLUMNS, Professor, find_uci_email, strip_tags
+from ....roster import build_roster as script_builder
 
 FAILURES: list[str] = []
 
@@ -137,12 +140,50 @@ def test_dedupe() -> None:
     check("first occurrence kept", out[0].department, "Math")
 
 
+# Two active professors and two retired. The second active one has an adjunct
+# post elsewhere, which must not get them dropped.
+MIXED_TITLES = [
+    ("Active Prof", "Professor of Mathematics"),
+    ("Retired One", "Distinguished Professor Emeritus of Chemistry; Co-Director"),
+    ("Retired Two", "Distinguished Professor EMERITA of Mathematics"),
+    ("Joint Prof", "Professor of Chemistry; Adjunct Professor of Elsewhere"),
+]
+
+
+def _mixed(cls) -> list:
+    return [cls(name, f"person{i}@uci.edu", "Math", "Physical Sciences", title=title)
+            for i, (name, title) in enumerate(MIXED_TITLES)]
+
+
+def test_emeritus_left_out() -> None:
+    print("\nemeritus")
+    want = ["Active Prof", "Joint Prof"]
+
+    with mock.patch.dict(ADAPTERS, {"fake": lambda use_cache: _mixed(Professor)}):
+        kept, stats = run_adapters(["fake"], use_cache=True)
+    check("pipeline builder keeps only active faculty", [p.name for p in kept], want)
+    check("pipeline builder counts who it left out", stats["fake"]["emeritus"], 2)
+    check("emeritus rows still count as usable coverage", stats["fake"]["usable"], 4)
+
+    fake = {"fake": lambda: _mixed(script_builder.Professor)}
+    with mock.patch.object(script_builder, "ADAPTERS", fake):
+        kept = script_builder.build()
+    check("script builder keeps only active faculty", [p.name for p in kept], want)
+
+    with OUTPUT.open(newline="") as fh:
+        titles = [row["title"] for row in csv.DictReader(fh)]
+    check("committed professors.csv is not empty", bool(titles), True)
+    check("committed professors.csv has no emeritus titles",
+          [t for t in titles if "emerit" in t.lower()], [])
+
+
 if __name__ == "__main__":
     test_email_not_corrupted_by_newline()
     test_title_and_department()
     test_csv_schema_unchanged()
     test_validation()
     test_dedupe()
+    test_emeritus_left_out()
 
     print("\n" + "=" * 50)
     if FAILURES:

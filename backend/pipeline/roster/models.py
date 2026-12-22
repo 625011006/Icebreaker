@@ -33,6 +33,12 @@ NON_FACULTY_TITLE_MARKERS = (
     "graduate student",
 )
 
+# The subset of the above meaning "retired". The builders drop these rows. They
+# do not apply the full marker list, because it matches anywhere in the title
+# and would also drop active professors who hold an adjunct post elsewhere
+# ("Professor of Earth System Science; Adjunct Professor of ...").
+EMERITUS_TITLE_MARKERS = ("emeritus", "emerita")
+
 CSV_COLUMNS = [
     "name",
     "last_name",
@@ -79,6 +85,11 @@ class Professor:
         low = self.title.lower()
         return not any(marker in low for marker in NON_FACULTY_TITLE_MARKERS)
 
+    @property
+    def is_emeritus(self) -> bool:
+        """True if any part of the title says emeritus/emerita."""
+        return is_emeritus_title(self.title)
+
     def to_row(self) -> dict[str, str]:
         row = asdict(self)
         row.pop("extra", None)
@@ -101,6 +112,12 @@ class Professor:
         if not self.department.strip():
             problems.append("missing department")
         return problems
+
+
+def is_emeritus_title(title: str) -> bool:
+    """Shared by both roster builders so they agree on who is retired."""
+    low = title.lower()
+    return any(marker in low for marker in EMERITUS_TITLE_MARKERS)
 
 
 def find_uci_email(text: str | None) -> str:
