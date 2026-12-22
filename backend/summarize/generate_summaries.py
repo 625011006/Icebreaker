@@ -19,11 +19,15 @@ Anti-hallucination is the whole point of this step, so it is enforced three ways
 
 Cost: one short Haiku call per professor, run once and cached to the output file.
 Re-running skips professors already summarized (resume-friendly, avoids re-billing).
+Pass a number to summarize only that many, e.g. `generate_summaries.py 5`.
+
+Needs ANTHROPIC_API_KEY in the environment or in .env.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -72,6 +76,19 @@ SCHEMA = {
 }
 
 
+def load_api_key(env: Path = ROOT / ".env") -> str | None:
+    """The key from the environment, else from .env. None leaves it to the SDK,
+    which can also use an `ant auth login` sign-in."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return os.environ["ANTHROPIC_API_KEY"].strip()
+    if env.exists():
+        for line in env.read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == "ANTHROPIC_API_KEY":
+                return value.strip().strip("\"'") or None
+    return None
+
+
 def build_prompt(prof: dict) -> str:
     n = prof["notable"]
     return (
@@ -86,7 +103,7 @@ def build_prompt(prof: dict) -> str:
 
 
 def main() -> None:
-    client = anthropic.Anthropic()  # resolves key from env / ant profile
+    client = anthropic.Anthropic(api_key=load_api_key())
     profs = json.loads(IN.read_text())
 
     # Resume: keep any summaries already written so re-runs don't re-bill.
@@ -98,6 +115,7 @@ def main() -> None:
 
     limit = int(sys.argv[1]) if len(sys.argv) > 1 else len(profs)
     processed = 0
+    tokens_in = tokens_out = 0
     for prof in profs:
         # Only summarize high-confidence professors that have a groundable paper.
         if prof.get("confidence") != "high" or not (prof.get("notable") or {}).get("abstract"):
@@ -118,11 +136,16 @@ def main() -> None:
                 output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
                 messages=[{"role": "user", "content": build_prompt(prof)}],
             )
+            tokens_in += resp.usage.input_tokens
+            tokens_out += resp.usage.output_tokens
             text = next(b.text for b in resp.content if b.type == "text")
             summary = json.loads(text)
             summary["_source_paper"] = prof["notable"]["title"]  # provenance
             summary["_source_doi"] = prof["notable"].get("doi")
             prof["summary"] = summary
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+            # Every other call would fail the same way, so stop before writing.
+            sys.exit(f"Anthropic rejected the API key. Check ANTHROPIC_API_KEY in .env. ({exc})")
         except Exception as exc:
             print(f"  [{prof['name']}] failed: {exc}", file=sys.stderr)
             prof["summary"] = None
@@ -138,6 +161,7 @@ def main() -> None:
     have = sum(1 for p in profs if p.get("summary"))
     flagged = sum(1 for p in profs if (p.get("summary") or {}).get("groundable") is False)
     print(f"\nWrote {OUT} - {have} summaries ({flagged} flagged not-groundable)", file=sys.stderr)
+    print(f"This run used {tokens_in} input and {tokens_out} output tokens.", file=sys.stderr)
 
 
 if __name__ == "__main__":
