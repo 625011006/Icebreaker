@@ -22,8 +22,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from backend.draft.email_draft import clean, draft_email
-from backend.match.engine import DATA, Match, Matcher, load_professors, tokenize, words
+from backend.match.engine import (DATA, Match, Matcher, Meanings, load_professors,
+                                  mentioned, tokenize)
 from backend.match.profile import build_documents, paper_text
+from backend.match.related import load_related
 
 HOST, PORT = "127.0.0.1", 8000
 MAX_INTEREST = 300
@@ -39,7 +41,7 @@ def web_link(url: str | None) -> str:
 
 
 def highlight(text: str, asked: set[str]) -> list[dict]:
-    """The text in pieces, with the student's words marked for highlighting."""
+    """The text in pieces, with the words that matched marked for highlighting."""
     parts: list[dict] = []
     pieces = re.findall(r"\w+|\W+", text)
     hits = [bool(asked & set(tokenize(p))) for p in pieces]
@@ -57,8 +59,8 @@ def highlight(text: str, asked: set[str]) -> list[dict]:
 class Site:
     """Everything the pages show, as plain dictionaries. Does no networking."""
 
-    def __init__(self, professors: list[dict]):
-        self.matcher = Matcher(professors)
+    def __init__(self, professors: list[dict], related: dict[str, str] | None = None):
+        self.matcher = Matcher(professors, related)
         self.ids: dict[int, str] = {}  # id(professor) -> the name in its web address
         self.by_id: dict[str, dict] = {}
         for prof in professors:
@@ -78,7 +80,7 @@ class Site:
             "total": len(self.by_id),
             "with_papers": self.with_papers,
             "schools": self._schools(),
-            "matches": [{**self._person(m.professor), **self._why(m, interest)}
+            "matches": [{**self._person(m.professor), **self._why(m)}
                         for m in ranked if m.score > 0],
             "others": [self._person(m.professor) for m in ranked if m.score <= 0],
         }
@@ -93,7 +95,7 @@ class Site:
         summary = prof.get("summary") or {}
         return {
             **self._person(prof),
-            **self._why(match, interest),
+            **self._why(match),
             "summary": clean(summary.get("research_summary"))
             if summary.get("groundable") else "",
             "summary_paper": clean(summary.get("_source_paper")),
@@ -103,7 +105,7 @@ class Site:
                 "body": draft.body,
                 "blanks": draft.blanks,
                 "warning": draft.warning,
-                "paper": self._paper(draft.paper, interest) | {
+                "paper": self._paper(draft.paper, match.meanings) | {
                     "abstract": clean(draft.paper.get("abstract"))} if draft.paper else None,
             },
         }
@@ -123,25 +125,23 @@ class Site:
                 "school": prof.get("school") or "",
                 "profile_url": web_link(prof.get("profile_url"))}
 
-    def _why(self, match: Match, interest: str) -> dict:
+    def _why(self, match: Match) -> dict:
         """The words and papers behind a match.
 
         A paper can also be scored for the professor's name or department alone.
         Such a paper says nothing about the interest, so it is left out here.
         """
-        papers = [self._paper(p, interest) for p in match.matched_papers]
+        papers = [self._paper(p, match.meanings) for p in match.matched_papers]
         return {"matched_terms": match.matched_terms,
                 "papers": [p for p in papers if p["words"]]}
 
     @staticmethod
-    def _paper(paper: dict, interest: str) -> dict:
-        asked = set(tokenize(interest))
-        found = set(tokenize(paper_text(paper)))
+    def _paper(paper: dict, meanings: Meanings) -> dict:
+        asked = {term for terms in meanings.values() for term in terms}
         return {"title": highlight(clean(paper.get("title")), asked),
                 "year": paper.get("year"),
                 "url": web_link(paper.get("doi")),
-                "words": [w for w in dict.fromkeys(words(interest))
-                          if set(tokenize(w)) & found]}
+                "words": mentioned(meanings, paper_text(paper))}
 
 
 class LiveSite:
@@ -151,7 +151,8 @@ class LiveSite:
         self.data = data
         self.lock = threading.Lock()
         self.seen = self._files()
-        self.site = Site(load_professors(data))
+        self.related = load_related()
+        self.site = Site(load_professors(data), self.related)
 
     def _files(self) -> list[tuple]:
         return sorted((f.name, f.stat().st_mtime_ns, f.stat().st_size)
@@ -162,7 +163,7 @@ class LiveSite:
             files = self._files()
             if files != self.seen:
                 try:
-                    self.site = Site(load_professors(self.data))
+                    self.site = Site(load_professors(self.data), self.related)
                     self.seen = files
                 except ValueError:
                     pass  # a script is still writing the file: try again next time

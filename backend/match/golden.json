@@ -357,5 +357,457 @@
       "https://cmb.uci.edu/developmental-and-stem-cell-biology",
       "https://www.reeve.uci.edu/research/regeneration-to-reverse-paralysis"
     ]
+  },
+  {
+    "query": "materials that carry electricity with no resistance",
+    "expected": [
+      "Thomas Scaffidi",
+      "Steven R. White"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.physics.uci.edu/research/condmatter"
+    ]
+  },
+  {
+    "query": "building a quantum computer",
+    "expected": [
+      "Thomas Scaffidi",
+      "Jing Xia",
+      "Clare C. Yu"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.physics.uci.edu/research/condmatter"
+    ]
+  },
+  {
+    "query": "making better batteries",
+    "expected": [
+      "Houlin Xin",
+      "Xiaoqing Pan"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.physics.uci.edu/research/condmatter"
+    ]
+  },
+  {
+    "query": "heat waves and extreme storms",
+    "expected": [
+      "Jane Wilson Baldwin",
+      "Gudrun Magnusdottir"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/climate-system-dynamics"
+    ]
+  },
+  {
+    "query": "what the climate was like thousands of years ago",
+    "expected": [
+      "Kathleen R. Johnson"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/climate-system-dynamics"
+    ]
+  },
+  {
+    "query": "really fast lasers",
+    "expected": [
+      "Nien-hui Ge",
+      "Franklin Dollar"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://champ.uci.edu/faculty/"
+    ]
+  },
+  {
+    "query": "curing blindness and eye diseases",
+    "expected": [
+      "Krzysztof Palczewski"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://mbb.bio.uci.edu/faculty-page"
+    ]
+  },
+  {
+    "query": "bugs that eat plants",
+    "expected": [
+      "Kailen Mooney",
+      "Jessica Pratt"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://ecoevo.bio.uci.edu/?p=3469"
+    ]
+  },
+  {
+    "query": "how animals pick their mates",
+    "expected": [
+      "Nancy T. Burley"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://ecoevo.bio.uci.edu/?p=3469"
+    ]
+  },
+  {
+    "query": "what warmer oceans do to sea creatures",
+    "expected": [
+      "Cascade Sorte",
+      "Matthew Bracken",
+      "Adam C. Martiny"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://ecoevo.bio.uci.edu/?p=3469",
+      "https://ecoevo.bio.uci.edu/climate-and-environment"
+    ]
+  },
+  {
+    "query": "bringing back native plants and wild habitats",
+    "expected": [
+      "Sarah Kimball",
+      "Jessica Pratt"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://ecoevo.bio.uci.edu/climate-and-environment",
+      "https://ecoevo.bio.uci.edu/?p=3469"
+    ]
+  },
+  {
+    "query": "starving tumors of the food they need",
+    "expected": [
+      "Mei Kong"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ]
+  },
+  {
+    "query": "parasites that make people sick",
+    "expected": [
+      "Melissa Lodoen",
+      "Naomi Morrissette"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ]
+  },
+  {
+    "query": "why some babies are born with birth defects",
+    "expected": [
+      "Anne Calof",
+      "Thomas Schilling"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ]
+  },
+  {
+    "query": "diseases that slowly kill nerve cells",
+    "expected": [
+      "Albert R. La Spada",
+      "Leslie Thompson",
+      "Thomas Edward Lane",
+      "Vivek Swarup"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ]
+  },
+  {
+    "query": "leukemia and other blood cancers",
+    "expected": [
+      "Richard Van Etten",
+      "David A. Fruman"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty",
+      "https://ccbs.uci.edu/?p=112"
+    ]
+  },
+  {
+    "query": "how genes get turned on and off",
+    "expected": [
+      "Evgeny Kvon",
+      "Ali Mortazavi",
+      "Sha Sun",
+      "Marcelo Wood"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty",
+      "https://cnlm.uci.edu/fellow-list/"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "3D pictures of proteins",
+    "expected": [
+      "Shane Gonen",
+      "Reginald (Reggie) McNulty",
+      "Melanie Cocco",
+      "Sheryl Tsai",
+      "Rachel Martin"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "getting medicine to the right place in the body",
+    "expected": [
+      "Young Jik Kwon"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "growing tiny organs in the lab",
+    "expected": [
+      "Christopher C.W. Hughes"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "chlamydia and other STDs",
+    "expected": [
+      "Christine Suetterlin"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "stopping tuberculosis",
+    "expected": [
+      "Celia Goulding"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "skin cancer",
+    "expected": [
+      "Scott Atwood"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "do chemicals around us hurt fertility",
+    "expected": [
+      "Ulrike Luderer"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "diabetes",
+    "expected": [
+      "Dequina Nicholas",
+      "Michael Parsons"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty",
+      "https://cmb.uci.edu/developmental-and-stem-cell-biology"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "redesigning enzymes to do new jobs",
+    "expected": [
+      "Han Li",
+      "Chang Liu"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "how the brain finds its way around",
+    "expected": [
+      "Liz Chrastil",
+      "Bruce McNaughton"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://cnlm.uci.edu/fellow-list/"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "what animals eat and how they digest it",
+    "expected": [
+      "Donovan German"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://compphys.bio.uci.edu/lab-members/",
+      "https://microbiome.uci.edu/microbiome-people/"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "mushrooms and fungi",
+    "expected": [
+      "Kathleen Treseder"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://microbiome.uci.edu/microbiome-people/"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "magnets and electron spin",
+    "expected": [
+      "Ilya N. Krivorotov",
+      "Ruqian Wu",
+      "Alexander L. Chernyshev",
+      "Judit Romhanyi"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.physics.uci.edu/research/condmatter"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "the physics of foam and sand",
+    "expected": [
+      "Michael B. Dennin"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.physics.uci.edu/research/condmatter"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "gases that come out of the ocean",
+    "expected": [
+      "Eric S. Saltzman"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/atmospheric-composition-chemistry-climate-and-air-pollution"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "chemicals that trees release into the air",
+    "expected": [
+      "Alex Guenther",
+      "Saewung Kim"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/atmospheric-composition-chemistry-climate-and-air-pollution"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "carbon dating",
+    "expected": [
+      "John Southon",
+      "Ellen R.M. Druffel",
+      "Claudia Czimczik"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/atmospheric-composition-chemistry-climate-and-air-pollution"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "sinking land and earthquakes",
+    "expected": [
+      "Leonard Ohenhen"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/reducing-disaster-risks"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "nuclear waste",
+    "expected": [
+      "Sarah C Finkeldei"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://champ.uci.edu/faculty/"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "tiny pores that can detect a virus",
+    "expected": [
+      "Zuzanna S. Siwy"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://champ.uci.edu/faculty/"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "el nino",
+    "expected": [
+      "Jin Yi Yu"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://www.ess.uci.edu/climate-system-dynamics"
+    ],
+    "held_out": true
+  },
+  {
+    "query": "taking pictures of cells with lasers",
+    "expected": [
+      "Eric Potma",
+      "Nien-hui Ge"
+    ],
+    "note": "written by Claude, not a student",
+    "sources": [
+      "https://champ.uci.edu/faculty/"
+    ],
+    "held_out": true
   }
 ]

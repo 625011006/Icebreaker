@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 
-/** Text in pieces. `hit` marks the student's own words. */
+/** Text in pieces. `hit` marks the words that matched. */
 export type Pieces = { text: string; hit: boolean }[];
 
 export type Paper = {

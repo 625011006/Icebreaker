@@ -6,7 +6,7 @@ function Highlighted({ pieces }: { pieces: Pieces }) {
   );
 }
 
-/** A paper's title, with the student's words marked, and its year. */
+/** A paper's title, with the words that matched marked, and its year. */
 export function PaperLine({ paper }: { paper: Paper }) {
   const title = <Highlighted pieces={paper.title} />;
   return (

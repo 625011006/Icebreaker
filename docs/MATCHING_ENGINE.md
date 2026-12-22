@@ -274,6 +274,22 @@ Adding Biological Sciences (340 professors, all papers) changed both the competi
 
 The new answers were chosen from UCI pages before looking at engine output, and were not changed afterwards. The five biology queries were written by Claude, not students. That still clears the 0.8 bar without embeddings. The remaining misses are "nonlinear PDE image denoising", "chemistry but with coding", "making new antibiotics" and "using math to understand how cancer grows". Get queries from real students before tuning further, because 26 is few enough to overfit.
 
+### Step 7: related words instead of an embedding model
+
+**Status (Dec 2026): done for other forms of a word. Matching by meaning in general is not.** `backend/match/related_words.txt.gz` (0.2 MB, committed) lists the closest words for about 20,000 words, taken from word vectors with `build_related_words.py`. It needs no packages, model or network when the website runs. "Math" now finds "mathematics" and "melt" finds "melting". Words that are only close in meaning are used when no paper has the student's word at all.
+
+Scores on 340 professors, own words only against each version tried:
+
+| Version | Queries | Recall@5 before | Recall@5 after | Coverage@5 before | Coverage@5 after |
+|---|---|---|---|---|---|
+| 1. Every related word, loose | 29 held out | 0.83 | 0.69 | 0.60 | 0.49 |
+| 2. Every related word, strict | 23 new, held out | 0.83 | 0.78 | 0.71 | 0.70 |
+| 3. Other forms only (in use) | All 65 | 0.83 | 0.86 | 0.63 | 0.65 |
+
+Versions 1 and 2 looked better on the queries they were tuned on (0.85 to 1.00, and 0.83 to 0.88) and worse on the ones held out, so they were dropped. Version 3 was chosen after seeing all 65 queries, so **its score is not a held-out one**. It gained "using math to understand how cancer grows" and "making new antibiotics" and lost none. On the 23 newest it changes nothing (0.83 both ways).
+
+Averaging word vectors over a whole paper was also tried and scored far lower alone (0.57) and no better combined. A sentence model such as MiniLM (Step 4) has not been tried. Before trying one, collect queries from real students: every query in `golden.json` has now been seen, and most were written by Claude.
+
 ## Pitfalls (learned from this repo, not generic)
 
 - **Never call OpenAlex at query time.** The first demo did; that pattern must not come back. Rate limits are already the pipeline's scarcest resource.

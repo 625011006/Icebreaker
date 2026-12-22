@@ -8,7 +8,7 @@
   --panel: #f3f6fa;
   --action: #1d4ed8;
   --on-action: #ffffff;
-  /* The highlighter: it marks the student's own words, and nothing else. */
+  /* The highlighter: it marks the words that matched, and nothing else. */
   --marker: #ffe44d;
   --on-marker: #15223b;
 }

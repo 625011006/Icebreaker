@@ -14,7 +14,7 @@ import html
 import re
 from dataclasses import dataclass
 
-from backend.match.engine import Match, singular, tokenize, words
+from backend.match.engine import Match, Meanings, mentioned, words
 from backend.match.profile import build_documents, paper_text
 
 MIN_SENTENCE, MAX_SENTENCE = 50, 320
@@ -90,18 +90,17 @@ def sentences(abstract: str | None) -> list[str]:
             and not re.search(r"\bthat (?:this|these|it|they|such)\b", p)]
 
 
-def paper_detail(paper: dict, interest: str) -> tuple[str, str]:
+def paper_detail(paper: dict, meanings: Meanings) -> tuple[str, str]:
     """(sentence about the paper, question to ask), or ("", ...) if unsure.
 
     Prefers what the paper found, then what it did, then a problem it names.
     Within each kind, the sentence sharing most words with the interest wins.
     """
-    asked = set(tokenize(interest))
     options = sentences(paper.get("abstract"))
 
     def best(kind: re.Pattern) -> str:
         return max((s for s in options if kind.search(s)), default="",
-                   key=lambda s: len(asked & set(tokenize(s))))
+                   key=lambda s: len(mentioned(meanings, s)))
 
     finding = best(FINDING)
     if finding:
@@ -127,18 +126,16 @@ def suggested_question(prof: dict, paper: dict) -> str:
     return ""
 
 
-def loose_match_warning(paper: dict, interest: str) -> str:
+def loose_match_warning(paper: dict, meanings: Meanings) -> str:
     """Warn when the paper shares under half of the student's words."""
-    asked = {singular(w): w for w in words(interest)}
-    in_paper = set(tokenize(paper_text(paper)))
-    shared = [w for t, w in asked.items() if t in in_paper]
-    if len(shared) * 2 >= len(asked):
+    shared = mentioned(meanings, paper_text(paper))
+    if len(shared) * 2 >= len(meanings):
         return ""
     return (f"Loose match: of your words, this paper only mentions "
             f"{', '.join(shared) or 'none'}. Check that it fits before you write.")
 
 
-def pick_paper(papers: list[dict], interest: str) -> dict | None:
+def pick_paper(papers: list[dict], meanings: Meanings) -> dict | None:
     """The paper that mentions the most of the student's words.
 
     Chosen from the papers the matcher ranked (its best five), but not by its
@@ -147,14 +144,13 @@ def pick_paper(papers: list[dict], interest: str) -> dict | None:
     Stream speed-up paper. Counting distinct words favours the paper about more
     of the interest. Ties keep the matcher's order, so its score decides them.
     """
-    asked = set(tokenize(interest))
     return max(papers, default=None,
-               key=lambda p: len(asked & set(tokenize(paper_text(p)))))
+               key=lambda p: len(mentioned(meanings, paper_text(p))))
 
 
 def draft_email(match: Match, interest: str) -> Draft:
     prof = match.professor
-    paper = pick_paper(match.matched_papers, interest)
+    paper = pick_paper(match.matched_papers, match.meanings)
     topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ") or "[your research interest]"
     last = prof.get("last_name") or match.name.split()[-1]
     intro = "My name is [your name], and I'm a [year] [major] major at UCI. "
@@ -164,14 +160,14 @@ def draft_email(match: Match, interest: str) -> Draft:
         year = f" ({paper['year']})" if paper.get("year") else ""
         yours = "your paper" if paper.get("led_by_professor") else "a paper you co-wrote,"
         subject = f"Question about \"{title}\""
-        detail, question = paper_detail(paper, interest)
+        detail, question = paper_detail(paper, match.meanings)
         question = suggested_question(prof, paper) or question
         about = (f"{intro}I'm interested in {topic}, and while looking for "
                  f"related UCI research I found {yours} \"{title}\"{year}.\n\n"
                  + (f"{detail} " if detail else
                     "[Add one sentence about what caught your eye in the paper.] ")
                  + question)
-        warning = loose_match_warning(paper, interest)
+        warning = loose_match_warning(paper, match.meanings)
         if re.search(r"[\\$]", title):
             warning = (warning + " The title contains formula code. Copy the title "
                        "from the paper's own page.").strip()
