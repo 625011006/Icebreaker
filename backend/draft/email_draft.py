@@ -129,9 +129,23 @@ def loose_match_warning(paper: dict, interest: str) -> str:
             f"{', '.join(shared) or 'none'}. Check that it fits before you write.")
 
 
+def pick_paper(papers: list[dict], interest: str) -> dict | None:
+    """The paper that mentions the most of the student's words.
+
+    Chosen from the papers the matcher ranked (its best five), but not by its
+    score: a paper can top that by repeating one word, as Rignot's snow-energy
+    paper did for "how fast are the ice sheets melting" over his Greenland Ice
+    Stream speed-up paper. Counting distinct words favours the paper about more
+    of the interest. Ties keep the matcher's order, so its score decides them.
+    """
+    asked = set(tokenize(interest))
+    return max(papers, default=None,
+               key=lambda p: len(asked & set(tokenize(paper_text(p)))))
+
+
 def draft_email(match: Match, interest: str) -> Draft:
     prof = match.professor
-    paper = match.matched_papers[0] if match.matched_papers else None
+    paper = pick_paper(match.matched_papers, interest)
     topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ")
     last = prof.get("last_name") or match.name.split()[-1]
     intro = "My name is [your name], and I'm a [year] [major] major at UCI. "
