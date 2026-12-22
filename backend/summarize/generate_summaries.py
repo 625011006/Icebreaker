@@ -23,7 +23,7 @@ would repeat such a mistake to the professor who wrote the paper.
 
 Cost: about $0.003 per professor. The requests go out as one Message Batch, which is
 half price but not instant: usually minutes, at most 24 hours. Re-running skips
-professors already summarized from the same paper, so they are not billed twice.
+professors already summarized from the same abstract, so they are not billed twice.
 
     python3 backend/summarize/generate_summaries.py              # everyone missing
     python3 backend/summarize/generate_summaries.py 5            # at most 5
@@ -147,12 +147,16 @@ def can_summarize(prof: dict) -> bool:
     return prof.get("confidence") == "high" and bool((prof.get("notable") or {}).get("abstract"))
 
 
+def source(prof: dict) -> tuple:
+    """What a summary is based on. If any of it changes, the summary is redone."""
+    notable = prof.get("notable") or {}
+    return prof["email"], notable.get("title"), notable.get("abstract")
+
+
 def previous_summaries() -> dict[tuple, dict]:
-    """Summaries from an earlier run, keyed so a changed notable paper is redone."""
     if not OUT.exists():
         return {}
-    return {(r["email"], r["summary"]["_source_paper"]): r["summary"]
-            for r in json.loads(OUT.read_text()) if r.get("summary")}
+    return {source(r): r["summary"] for r in json.loads(OUT.read_text()) if r.get("summary")}
 
 
 def collect(client: anthropic.Anthropic, batch_id: str, by_id: dict[str, dict]) -> None:
@@ -188,7 +192,7 @@ def main() -> None:
     profs = json.loads(IN.read_text())
     done = previous_summaries()
     for prof in profs:
-        prof["summary"] = done.get((prof["email"], (prof.get("notable") or {}).get("title")))
+        prof["summary"] = done.get(source(prof))
     if OUT.exists():
         # Matching reads OUT before IN, so new paper data must reach OUT even when
         # nobody needs a new summary or the batch below fails.

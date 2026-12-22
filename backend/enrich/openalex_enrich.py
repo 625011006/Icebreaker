@@ -359,7 +359,7 @@ def paper_record(work: dict, authorship: dict) -> dict:
         "doi": work.get("doi"),
         "cited_by": work.get("cited_by_count"),
         "topics": [t.get("display_name") for t in (work.get("topics") or [])[:3]],
-        "abstract": reconstruct_abstract(work["abstract_inverted_index"])[:900],
+        "abstract": reconstruct_abstract(work["abstract_inverted_index"]),
         "byline": authorship.get("raw_author_name"),
         "uci_byline": at_uci(authorship),
         "author_count": len(work["authorships"]),

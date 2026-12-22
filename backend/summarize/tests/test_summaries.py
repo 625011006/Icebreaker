@@ -16,7 +16,8 @@ except ImportError:  # the summary step is the only one that needs `anthropic`
 
 def prof(title="Ice", **extra):
     return {"name": "Ada One", "email": "ada@uci.edu", "confidence": "high",
-            "notable": {"title": title, "abstract": "We measure ice."}, "papers": [], **extra}
+            "notable": {"title": title, "abstract": "We measure ice."}, "papers": [],
+            **extra}
 
 
 SUMMARY = {"research_summary": "Ice.", "_source_paper": "Ice"}
@@ -59,6 +60,14 @@ class RefreshTest(unittest.TestCase):
             self.run_main()
         self.assertEqual(self.saved()["notable"]["title"], "Snow")
         self.assertIsNone(self.saved()["summary"])  # the old one was about another paper
+
+    def test_a_longer_abstract_is_summarized_again(self):
+        self.out.write_text(json.dumps([prof(summary=SUMMARY)]))
+        fuller = {"title": "Ice", "abstract": "We measure ice. It is melting."}
+        self.enriched.write_text(json.dumps([prof(notable=fuller)]))
+        self.client.messages.batches.create.side_effect = RuntimeError("offline")
+        with self.assertRaises(RuntimeError):  # it got as far as sending a batch
+            self.run_main()
 
 
 if __name__ == "__main__":
