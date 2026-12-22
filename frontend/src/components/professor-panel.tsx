@@ -63,6 +63,7 @@ export function ProfessorPanel({
       <div className="mt-8">
         <DraftEditor
           key={`${id}|${interest}`}
+          professorId={id}
           storageKey={`draft|${id}|${interest}`}
           draft={draft}
         />

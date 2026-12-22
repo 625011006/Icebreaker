@@ -1,7 +1,7 @@
 "use client";
 
-import { CopyIcon, InfoIcon } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { CopyIcon, InfoIcon, ShuffleIcon } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -19,11 +19,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Draft } from "@/lib/api";
+import { useSaved } from "@/lib/saved";
 
 type Text = { subject: string; body: string };
 
+/** `original` is the draft before any edits. Drafts stored by older versions lack it. */
+type Stored = Text & { original?: Text };
+
+/** The blanks a draft leaves, such as "[your name]". They are listed by their first word
+ * because paper titles have brackets too. The same list is in backend/draft/email_draft.py. */
+const BLANK = /\[(?:your|year|major|relevant|skills|Add)\b[^\]]*\]/g;
+
+const same = (a: Text, b: Text) => a.subject === b.subject && a.body === b.body;
+
 /** The student's saved version. Storage can be off, for example in private windows. */
-function readSaved(key: string): Text | null {
+function readSaved(key: string): Stored | null {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
     return typeof saved?.subject === "string" && typeof saved?.body === "string"
@@ -34,7 +44,7 @@ function readSaved(key: string): Text | null {
   }
 }
 
-function save(key: string, text: Text | null) {
+function save(key: string, text: Stored | null) {
   try {
     if (text) localStorage.setItem(key, JSON.stringify(text));
     else localStorage.removeItem(key);
@@ -45,7 +55,9 @@ function save(key: string, text: Text | null) {
 
 const noChanges = () => () => {};
 
-export function DraftEditor(props: { storageKey: string; draft: Draft }) {
+type Props = { professorId: string; storageKey: string; draft: Draft };
+
+export function DraftEditor(props: Props) {
   // The server can't see saved edits, so the editor starts over in the browser.
   const inBrowser = useSyncExternalStore(
     noChanges,
@@ -56,45 +68,60 @@ export function DraftEditor(props: { storageKey: string; draft: Draft }) {
 }
 
 function Editor({
+  professorId,
   storageKey,
   draft,
   inBrowser,
-}: {
-  storageKey: string;
-  draft: Draft;
-  inBrowser: boolean;
-}) {
-  const original = { subject: draft.subject, body: draft.body };
-  const [text, setText] = useState<Text>(
-    () => (inBrowser && readSaved(storageKey)) || original,
-  );
+}: Props & { inBrowser: boolean }) {
+  // The server picks new random formats each time it is asked, even while this
+  // professor stays open. So the ones from the first time are kept.
+  const [formats] = useState<Text[]>(() => [
+    { subject: draft.subject, body: draft.body },
+    ...draft.others,
+  ]);
+  const [{ text, original }, setDraft] = useState(() => {
+    const stored = inBrowser ? readSaved(storageKey) : null;
+    return stored
+      ? {
+          text: { subject: stored.subject, body: stored.body },
+          original: stored.original ?? formats[0],
+        }
+      : { text: formats[0], original: formats[0] };
+  });
   const [status, setStatus] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
-  const edited = text.subject !== draft.subject || text.body !== draft.body;
+  const edited = !same(text, original);
+
+  // A saved professor keeps the same email, even if the student hasn't edited it.
+  const starred = useSaved().some((s) => s.id === professorId);
+  useEffect(() => {
+    // Before `inBrowser`, the stored draft hasn't been read and must not be replaced.
+    if (!inBrowser) return;
+    if (starred || edited) save(storageKey, { ...text, original });
+    else save(storageKey, null);
+  }, [inBrowser, starred, edited, storageKey, text, original]);
+
   // Where each blank left in the email starts and ends. "[your name]" is there twice.
-  const blanks = draft.blanks
-    .flatMap((blank) => {
-      const found: [number, number][] = [];
-      let at = text.body.indexOf(blank);
-      while (at >= 0) {
-        found.push([at, at + blank.length]);
-        at = text.body.indexOf(blank, at + 1);
-      }
-      return found;
-    })
-    .sort((a, b) => a[0] - b[0]);
+  const blanks = [...text.body.matchAll(BLANK)].map(
+    (blank): [number, number] => [blank.index, blank.index + blank[0].length],
+  );
 
   function change(next: Text) {
-    setText(next);
+    setDraft({ text: next, original });
     setStatus("");
-    save(storageKey, next);
   }
 
   function undo() {
-    setText(original);
+    setDraft({ text: original, original });
     setStatus("");
-    save(storageKey, null);
+  }
+
+  function tryAnother() {
+    const next =
+      formats[(formats.findIndex((f) => same(f, original)) + 1) % formats.length];
+    setDraft({ text: next, original: next });
+    setStatus("New format");
   }
 
   function goToBlank() {
@@ -192,6 +219,36 @@ function Editor({
         {blanks.length > 0 && (
           <Button type="button" variant="outline" onClick={goToBlank}>
             Go to next blank ({blanks.length} left)
+          </Button>
+        )}
+        {edited ? (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="outline">
+                <ShuffleIcon />
+                Try another format
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Replace your edits?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  A new format replaces the whole email. You can’t get your edits
+                  back afterwards.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep my edits</AlertDialogCancel>
+                <AlertDialogAction onClick={tryAnother}>
+                  Try another format
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : (
+          <Button type="button" variant="outline" onClick={tryAnother}>
+            <ShuffleIcon />
+            Try another format
           </Button>
         )}
         {edited && (

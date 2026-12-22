@@ -6,6 +6,8 @@
 data/professors_enriched.json
 data/professors_enriched.csv
 data/professors_summarized.json
+# What the AI summaries have cost so far. The spending limit reads it.
+data/ai_spending.json
 data/.cache_openalex.json
 
 # Python

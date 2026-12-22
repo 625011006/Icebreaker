@@ -3,7 +3,7 @@
     python3 -m backend.api.server        # http://127.0.0.1:8000
 
     GET /api/professors?interest=dark matter&school=...&department=...
-    GET /api/professors/<id>?interest=dark matter     one professor and a draft
+    GET /api/professors/<id>?interest=dark matter     one professor and drafts
 
 It listens on this computer only and sends no email. The website's own server is
 the only thing that calls it, so nothing here is reachable from a browser page on
@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from backend.draft.email_draft import clean, draft_email
+from backend.draft.email_draft import clean, random_drafts
 from backend.match.engine import (CODE_NAME, DATA, Match, Matcher, Meanings, load_professors,
                                   mentioned, tokenize)
 from backend.match.profile import build_documents, paper_text
@@ -29,6 +29,9 @@ from backend.match.related import load_related
 
 HOST, PORT = "127.0.0.1", 8000
 MAX_INTEREST = 300
+# Formats sent with a professor: the one shown first, and those behind the website's
+# "Try another format" button.
+DRAFTS = 10
 
 
 def slug(name: str) -> str:
@@ -86,12 +89,12 @@ class Site:
         }
 
     def professor(self, key: str, interest: str = "") -> dict | None:
-        """One professor with a draft, or None if there is no such professor."""
+        """One professor with drafts in random formats, or None if there is no such professor."""
         prof = self.by_id.get(key)
         if prof is None:
             return None
         match = next(m for m in self.matcher.rank(interest) if m.professor is prof)
-        draft = draft_email(match, interest)
+        draft, *others = random_drafts(match, interest, DRAFTS)
         summary = prof.get("summary") or {}
         return {
             **self._person(prof),
@@ -103,7 +106,7 @@ class Site:
                 "to": draft.to,
                 "subject": draft.subject,
                 "body": draft.body,
-                "blanks": draft.blanks,
+                "others": [{"subject": d.subject, "body": d.body} for d in others],
                 "warning": draft.warning,
                 "paper": self._paper(draft.paper, match.meanings) | {
                     "abstract": clean(draft.paper.get("abstract"))} if draft.paper else None,
