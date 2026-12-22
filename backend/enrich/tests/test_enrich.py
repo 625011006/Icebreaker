@@ -224,7 +224,8 @@ class Resolve(unittest.TestCase):
 class Lookup(unittest.TestCase):
     def test_daily_limit_is_an_error_not_an_empty_result(self):
         body = '{"error": "Rate limit exceeded", "reason": "daily_budget"}'
-        with mock.patch.object(oe.subprocess, "run", return_value=mock.Mock(stdout=body)):
+        with mock.patch.object(oe.subprocess, "run", return_value=mock.Mock(stdout=body)), \
+                mock.patch.object(oe, "saved_answers", return_value={}):  # not the real file
             with self.assertRaises(oe.DailyLimitReached):
                 oe.curl_json("https://api.openalex.org/works?test")
 

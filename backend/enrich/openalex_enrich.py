@@ -48,6 +48,7 @@ import sys
 import time
 from collections import Counter
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -56,6 +57,7 @@ if __package__ in (None, ""):  # run as a script
     sys.path.insert(0, str(ROOT))
 from backend.enrich.names import (FULL_MATCH, NO_MATCH, match_byline,  # noqa: E402
                                   middle_initial, parse_person, search_phrase)
+from backend.enrich.saved_answers import SavedAnswers  # noqa: E402
 
 UCI = "I204250578"
 DATA = ROOT / "data"
@@ -271,14 +273,14 @@ class DailyLimitReached(LookupFailed):
     pass
 
 
-_CACHE_PATH = DATA / ".cache_openalex.json"
-_CACHE: dict = json.loads(_CACHE_PATH.read_text()) if _CACHE_PATH.exists() else {}
 _MIN_INTERVAL = 0.2  # seconds between requests
 _last_call = [0.0]
 
 
-def _save_cache() -> None:
-    _CACHE_PATH.write_text(json.dumps(_CACHE))
+@lru_cache(maxsize=None)
+def saved_answers() -> SavedAnswers:
+    """Opened at the first lookup, so that importing this file touches no data."""
+    return SavedAnswers(DATA / ".cache_openalex.db", DATA / ".cache_openalex.json")
 
 
 def load_api_key() -> str:
@@ -300,8 +302,9 @@ def curl_json(url: str) -> dict:
     something that looks like an empty result: that is what used to turn rate
     limiting into false "no match" rows.
     """
-    if url in _CACHE:
-        return _CACHE[url]
+    saved = saved_answers().get(url)
+    if saved is not None:
+        return saved
     # The key goes through stdin so it stays out of the process list and cache.
     config = 'header = "Accept: application/json"\n'
     if url.startswith(API) and load_api_key():
@@ -319,7 +322,7 @@ def curl_json(url: str) -> dict:
         except json.JSONDecodeError:
             data = None
         if isinstance(data, dict) and data and not data.get("error"):
-            _CACHE[url] = data
+            saved_answers()[url] = data
             return data
         if isinstance(data, dict):
             detail = f"{data.get('reason', '')} {data.get('error')} {data.get('message', '')}"
@@ -654,8 +657,6 @@ def main() -> int:
             out.append({**prof, "confidence": "unchecked", "match_reason": str(exc)})
         if i % 20 == 0 and not stopped:
             print(f"  ...{i}/{len(rows)}", file=sys.stderr)
-            _save_cache()
-    _save_cache()
     reject_shared_authors(out)
     write_outputs(out)
 

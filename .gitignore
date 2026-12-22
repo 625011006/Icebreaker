@@ -9,6 +9,7 @@ data/professors_summarized.json
 # What the AI summaries have cost so far. The spending limit reads it.
 data/ai_spending.json
 data/.cache_openalex.json
+data/.cache_openalex.db*
 
 # Python
 __pycache__/
