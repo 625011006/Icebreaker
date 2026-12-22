@@ -1,10 +1,12 @@
 import json
+import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 
-from backend.api.server import Site, highlight, make_server
+from backend.api.server import LiveSite, Site, highlight, make_server
 
 
 def paper(title, abstract="", doi="https://doi.org/1"):
@@ -68,8 +70,28 @@ class SiteTest(unittest.TestCase):
 
 
 class ServerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.data = Path(folder.name)
+        self.file = self.data / "professors_summarized.json"
+        self.file.write_text(json.dumps([ADA]))
+
+    def test_new_data_shows_without_a_restart(self):
+        live = LiveSite(self.data)
+        self.assertEqual(live.get().search()["total"], 1)
+        self.file.write_text(json.dumps([ADA, BEN])[:-9])  # still being written
+        self.assertEqual(live.get().search()["total"], 1)
+        self.file.write_text(json.dumps([ADA, BEN]))
+        self.assertEqual([s["name"] for s in live.get().search()["schools"]],
+                         ["Biological Sciences", "Physical Sciences"])
+
+    def test_keeps_the_same_site_while_nothing_changes(self):
+        live = LiveSite(self.data)
+        self.assertIs(live.get(), live.get())
+
     def test_answers_over_http(self):
-        server = make_server(0, [ADA])
+        server = make_server(0, self.data)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
