@@ -47,7 +47,7 @@ def evaluate(matcher, golden: list[dict], k: int = 5) -> dict:
 def main(k: int = 5) -> None:
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     profs = load_professors()
-    with_papers = sum(p.get("confidence") in TRUSTED and bool(p.get("papers"))
+    with_papers = sum(p.get("confidence") in TRUSTED and bool(p.get("notable"))
                       for p in profs)
     print(f"{len(profs)} professors, {with_papers} with usable paper data")
     if not with_papers:

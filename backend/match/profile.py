@@ -21,7 +21,8 @@ def build_profile(prof: dict) -> str:
     if prof.get("confidence") in TRUSTED:
         summary = prof.get("summary") or {}
         parts += prof.get("research_topics") or []
-        for paper in prof.get("papers") or []:
+        # Files made before `papers` existed only have the notable one.
+        for paper in prof.get("papers") or [prof.get("notable") or {}]:
             parts += [paper.get("title")] * TITLE_WEIGHT
             parts.append(paper.get("abstract"))
         parts += [summary.get("research_summary"), summary.get("notable_finding")]

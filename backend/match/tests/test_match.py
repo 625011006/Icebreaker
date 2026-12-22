@@ -37,6 +37,10 @@ class ProfileTest(unittest.TestCase):
             p = prof("Cy Three", confidence, ["Medicine"], [("Heart surgery", "Valves.")])
             self.assertEqual(build_profile(p), "Cy Three Mathematics")
 
+    def test_older_file_with_only_the_notable_paper(self):
+        p = {"name": "Eve Five", "confidence": "high", "notable": {"title": "Knots"}}
+        self.assertEqual(build_profile(p), "Eve Five Knots Knots")
+
     def test_missing_fields(self):
         p = prof("Di Four", topics=[None], papers=[(None, "")])
         self.assertEqual(build_profile(p), "Di Four Mathematics")
