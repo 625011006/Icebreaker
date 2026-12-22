@@ -56,17 +56,29 @@ def check_professors() -> None:
     print(f"{len(index.professors)} professors, {size // 1_000_000} MB.")
 
 
+def exists(name: str) -> bool:
+    return not subprocess.run([*VERCEL, "project", "inspect", name], cwd=ROOT,
+                              capture_output=True).returncode
+
+
 def set_up() -> None:
-    """Sign in, and make the project the first time. It is closed before anything is sent."""
+    """Sign in, and set up the project the first time. It is closed before anything is sent."""
     if subprocess.run([*VERCEL, "whoami"], cwd=ROOT, capture_output=True).returncode:
         vercel("login")
     if not (ROOT / ".vercel" / "project.json").exists():
-        name = input("Pick a name for the site's address, such as icebreaker-uci: ").strip()
-        # Not checked, because after a failed first try the project is already there.
-        subprocess.run([*VERCEL, "project", "create", name], cwd=ROOT)
+        name = "icebreaker"  # the name Vercel gives it when it is imported from GitHub
+        if exists(name):
+            print(f"Using the project called {name} that is already in your Vercel account.")
+        else:
+            name = input("Pick a name for the site's address, such as icebreaker-uci: ").strip()
+            if not exists(name):
+                vercel("project", "create", name)
         # Closed first. If that fails, the folder isn't linked and nothing can be sent.
         vercel("project", "protection", "enable", name, "--vercel-authentication",
                "--deployment-type", "all")
+        # An imported project may point at frontend/ alone, which leaves out the search engine.
+        vercel("project", "update", name, "--auto-detect", "root-directory",
+               "--framework", "other")
         vercel("link", "--yes", "--project", name)
 
 

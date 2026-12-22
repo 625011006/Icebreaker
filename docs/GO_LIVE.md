@@ -10,9 +10,9 @@ works on your own computer.
 ## Go online the first time (about 15 minutes)
 
 1. **Make a Vercel account** at https://vercel.com/signup. Choose **Hobby**, the free
-   plan for personal, non-commercial projects. Skip any offer of a Pro trial. When it
-   offers to import a project from GitHub, close the page: that would leave out the
-   professors, which aren't on GitHub.
+   plan for personal, non-commercial projects. Skip any offer of a Pro trial. You
+   don't need to import the project from GitHub. If you already did, that's fine: step 3
+   uses that project if it is called `icebreaker`.
 
 2. **Add the daily visit to Supabase.** Free Supabase projects pause after a quiet week,
    and nobody can sign in while they do. In Supabase, open **SQL Editor**, paste in all of
@@ -25,8 +25,9 @@ works on your own computer.
    cd ~/IceBreaker && git switch main && git pull && python3 go_live.py
    ```
 
-   The first time, it opens Vercel's sign-in page and asks for a name, such as
-   `icebreaker-uci`. It takes a few minutes.
+   The first time, it opens Vercel's sign-in page. If you have no project called
+   `icebreaker` yet, it also asks for a name, such as `icebreaker-uci`. It takes a few
+   minutes.
 
 4. **Find the address.** Open https://vercel.com/dashboard, open the project and look
    under **Domains**. It looks like `https://icebreaker-uci.vercel.app`. In the next step,
@@ -65,6 +66,9 @@ both, and the site stays open or closed as it was:
 ```
 cd ~/IceBreaker && python3 go_live.py
 ```
+
+Changes on GitHub don't update the site by themselves. The professors aren't on GitHub, so
+a copy made from there would be missing them. `vercel.json` turns that off.
 
 ## What it costs
 
