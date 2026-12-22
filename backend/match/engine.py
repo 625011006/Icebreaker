@@ -77,6 +77,7 @@ class Matcher:
     BEST_PAPERS = 5
 
     def __init__(self, professors: list[dict]):
+        self.professors = professors
         self.docs = []  # (professor, paper or None, term counts, length)
         for prof in professors:
             for text, paper in build_documents(prof):
@@ -91,6 +92,41 @@ class Matcher:
 
     def match(self, interest: str, k: int = 5) -> list[Match]:
         """Top k professors, best first. Empty when no word matches anyone."""
+        matches = list(self._score(interest).values())
+        matches.sort(key=lambda m: -m.score)
+        return matches[:k]
+
+    def rank(self, interest: str = "", departments: list[str] | None = None,
+             schools: list[str] | None = None) -> list[Match]:
+        """Every professor that passes the filters, for the home screen's list.
+
+        Professors who match the interest come first, best first. Everyone else
+        follows by last name with score 0, so a student with no interests yet, or
+        one whose words match nobody, still sees the whole list. Filters keep
+        professors whose department or school is one of those given; leave one
+        out (or pass an empty list) to keep everyone.
+        """
+        def keep(prof: dict, key: str, allowed: list[str] | None) -> bool:
+            return not allowed or (prof.get(key) or "").casefold() in {
+                a.casefold() for a in allowed}
+
+        scored = self._score(interest) if interest.strip() else {}
+        matched, rest = [], []
+        for prof in self.professors:
+            if not (keep(prof, "department", departments) and keep(prof, "school", schools)):
+                continue
+            if id(prof) in scored:
+                matched.append(scored[id(prof)])
+            else:
+                rest.append(Match(prof["name"], prof.get("email") or "",
+                                  prof.get("department") or "",
+                                  prof.get("confidence") or "none", 0.0, [], [], prof))
+        matched.sort(key=lambda m: -m.score)
+        rest.sort(key=lambda m: (_last_name(m.professor).casefold(), m.name.casefold()))
+        return matched + rest
+
+    def _score(self, interest: str) -> dict[int, Match]:
+        """A Match for each professor with at least one word of the interest."""
         asked = {singular(w): w for w in words(interest)}  # indexed form -> as typed
         idf = {t: self._idf(t) for t in asked}
         by_prof: dict[int, tuple[dict, list]] = {}
@@ -102,17 +138,21 @@ class Matcher:
             score = sum(idf[t] * tf[t] * (self.K1 + 1) / (tf[t] + norm) for t in hits)
             by_prof.setdefault(id(prof), (prof, []))[1].append((score, hits, paper))
 
-        matches = []
-        for prof, scored in by_prof.values():
+        matches = {}
+        for key, (prof, scored) in by_prof.items():
             best = sorted(scored, key=lambda s: -s[0])[:self.BEST_PAPERS]
             found = {t for _, hits, _ in best for t in hits}
-            matches.append(Match(
+            matches[key] = Match(
                 prof["name"], prof.get("email") or "", prof.get("department") or "",
                 prof.get("confidence") or "none", sum(s for s, _, _ in best),
                 [word for t, word in asked.items() if t in found],
-                [paper for _, _, paper in best if paper], prof))
-        matches.sort(key=lambda m: -m.score)
-        return matches[:k]
+                [paper for _, _, paper in best if paper], prof)
+        return matches
+
+
+def _last_name(prof: dict) -> str:
+    parts = (prof.get("name") or "").split()
+    return prof.get("last_name") or (parts[-1] if parts else "")
 
 
 def load_professors(data: Path = DATA) -> list[dict]:

@@ -84,6 +84,29 @@ class MatcherTest(unittest.TestCase):
     def test_filler_words_do_not_match(self):
         self.assertEqual(Matcher([ADA]).match("but we"), [])
 
+    def test_rank_lists_everyone_matches_first_then_by_last_name(self):
+        zed = prof("Al Zed", paper("Coral"))
+        ranked = Matcher([zed, BEN, ADA]).rank("braids")
+        self.assertEqual([(x.name, x.score > 0) for x in ranked],
+                         [("Ada One", True), ("Ben Two", False), ("Al Zed", False)])
+        self.assertEqual(ranked[1].matched_terms, [])
+
+    def test_rank_without_interests_is_the_whole_list_by_last_name(self):
+        for interest in ("", "   ", "but we", "volcanoes"):
+            self.assertEqual([x.name for x in Matcher([BEN, ADA]).rank(interest)],
+                             ["Ada One", "Ben Two"])
+
+    def test_rank_filters_by_department_and_school(self):
+        chem = {**BEN, "department": "Chemistry", "school": "Physical Sciences"}
+        bio = {**ADA, "department": "Ecology", "school": "Biological Sciences"}
+        m = Matcher([chem, bio, prof("Di Four")])
+        self.assertEqual([x.name for x in m.rank(departments=["chemistry"])], ["Ben Two"])
+        self.assertEqual([x.name for x in m.rank(schools=["Biological Sciences"])],
+                         ["Ada One"])
+        self.assertEqual([x.name for x in m.rank("reefs", departments=[
+            "Chemistry", "Mathematics"])], ["Ben Two", "Di Four"])
+        self.assertEqual(len(m.rank(departments=[])), 3)
+
     def test_plurals(self):
         self.assertEqual(tokenize("neutrinos galaxies physics glass analysis"),
                          ["neutrino", "galaxy", "physics", "glass", "analysis"])
