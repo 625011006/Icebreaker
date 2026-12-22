@@ -26,7 +26,7 @@ def main() -> None:
         sys.exit(1)
 
     matcher = load_matcher()
-    if not any(paper for _, paper, _, _ in matcher.docs):
+    if not matcher.index.with_papers():
         print("Note: there is no paper data in data/ yet, so this can only match names "
               "and departments.\nRun backend/enrich/openalex_enrich.py first.")
 

@@ -13,6 +13,10 @@ export function WhatIsKept() {
         Your other searches aren’t recorded, and IceBreaker can’t read or send
         your email. You can delete your account at any time.
       </p>
+      <p>
+        Like most websites, the companies that run our servers may briefly log visits,
+        with your internet address but not what you search for.
+      </p>
     </div>
   );
 }

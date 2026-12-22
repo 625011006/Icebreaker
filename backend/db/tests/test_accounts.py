@@ -109,6 +109,9 @@ class Accounts(unittest.TestCase):
             with self.assertRaisesRegex(PermissionError, "permission denied", msg=call):
                 self.as_student(None, f"select public.{call}")
 
+    def test_the_daily_visit_works_without_signing_in(self):
+        self.assertTrue(self.as_student(None, "select public.keep_awake()"))
+
     def test_a_student_cannot_write_as_someone_else(self):
         with self.assertRaisesRegex(PermissionError, "row-level security"):
             self.as_student(BEN, f"""insert into public.saved_professors

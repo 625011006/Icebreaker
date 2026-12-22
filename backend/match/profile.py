@@ -23,7 +23,7 @@ def build_documents(prof: dict) -> list[tuple[str, dict | None]]:
     if prof.get("confidence") in TRUSTED:
         # Files made before `papers` existed only have the notable one.
         papers = prof.get("papers") or [prof.get("notable")]
-    return [(_text(prof, paper), paper) for paper in papers or [None]]
+    return [(document_text(prof, paper), paper) for paper in papers or [None]]
 
 
 def paper_text(paper: dict) -> str:
@@ -35,6 +35,6 @@ def paper_text(paper: dict) -> str:
     return " ".join(p for p in parts if p)
 
 
-def _text(prof: dict, paper: dict | None) -> str:
+def document_text(prof: dict, paper: dict | None) -> str:
     parts = [prof.get("name"), prof.get("department"), paper_text(paper or {})]
     return " ".join(p for p in parts if p)

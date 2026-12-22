@@ -10,81 +10,22 @@ import csv
 import json
 import math
 import re
-import unicodedata
-from collections import Counter
+from array import array
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from os.path import commonprefix
 from pathlib import Path
 
-from .profile import build_documents
+from .index import DiskIndex, MemoryIndex
 from .related import load_related, related_words
+from .text import ABBREVIATIONS, CODE_NAME, STOP, count_terms, singular, tokenize, words
 
 DATA = Path(__file__).resolve().parents[2] / "data"
-
-# Words that say nothing about a research interest. Without the ordinary function
-# words, "chemistry but with coding" would match an abstract for its "but".
-STOP = set("""
-    a an the and or but if not no nor so than then too very also only just some any
-    all both each such other more most own same i im me my mine we our us you your
-    he him his she her it its they them their this that these those there who whom
-    whose which what when where why how of in on at by for from with without into
-    onto out over under up down off to as about between through during before after
-    above below while because until again be been being is am are was were do does
-    did have has had having can could will would shall should may might must
-    research want interested
-""".split())
-
-
-# Papers spell these out, and use the letters for other things: "mL" is a volume and
-# "ML" a single layer of atoms. So the letters stand for these phrases, and the
-# phrase of a narrower or wider field counts for less.
-ABBREVIATIONS = {
-    "ai": {"artificial intelligence": 1.0, "machine learning": 0.7, "deep learning": 0.7},
-    "ml": {"machine learning": 1.0},
-    "llm": {"large language model": 1.0},
-    "nlp": {"natural language processing": 1.0},
-}
-PHRASES = {phrase for phrases in ABBREVIATIONS.values() for phrase in phrases}
+# Richest first.
+SOURCES = ("professors_summarized.json", "professors_enriched.json", "professors.csv")
 
 SEPARATOR = re.compile(r"[,;\n]")
-
-
-def singular(word: str) -> str:
-    """Rough plural folding, so "neutrinos" finds "neutrino"."""
-    if len(word) <= 3 or not word.endswith("s") or word.endswith(("ss", "us", "is", "ics")):
-        return word
-    if word.endswith("ies") and len(word) > 4:
-        return word[:-3] + "y"
-    return word[:-1]
-
-
-# Language names that would lose what tells them from the letter.
-CODE_NAME = r"\bc\+\+|\b[cf]#"
-WORD = re.compile(CODE_NAME + r"|[a-z0-9]+")
-# The end of "Alzheimer's" and "I'm", and all of "doesn't". Split at the apostrophe,
-# they would leave an "s", "m" or "t" that matches hundreds of papers.
-APOSTROPHE = re.compile(r"\b[a-z]+n['’]t\b|(?<=[a-z])['’](?:s|m|d|re|ve|ll)\b")
-
-
-def words(text: str) -> list[str]:
-    # Fold accents so "Niño" and "nino" are the same word.
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(c for c in text if not unicodedata.combining(c)).lower()
-    return [t for t in WORD.findall(APOSTROPHE.sub(" ", text)) if t not in STOP]
-
-
-def tokenize(text: str) -> list[str]:
-    return [singular(w) for w in words(text)]
-
-
-def count_terms(tokens: list[str]) -> Counter:
-    """How often a text has each word, and each phrase an abbreviation stands for."""
-    counts = Counter(tokens)
-    text = f" {' '.join(tokens)} "
-    for phrase in PHRASES:
-        if n := text.count(f" {phrase} "):
-            counts[phrase] = n
-    return counts
 
 
 def split_topics(interest: str) -> list[str]:
@@ -137,7 +78,7 @@ class Match:
     confidence: str
     score: float
     matched_terms: list[str]  # the "why": the student's words, or a related one found
-    matched_papers: list[dict] = field(repr=False)  # up to BEST_PAPERS, best first
+    matched_papers: Sequence[dict] = field(repr=False)  # up to BEST_PAPERS, best first
     professor: dict = field(repr=False)
     meanings: Meanings = field(repr=False)
     topic: str = ""  # the one of the student's listed topics that this match is about
@@ -168,32 +109,29 @@ class Matcher:
     # best person for another topic.
     OTHER_TOPICS = 0.1
 
-    def __init__(self, professors: list[dict], related: dict[str, str] | None = None):
-        self.professors = professors
+    def __init__(self, professors: list[dict] | DiskIndex,
+                 related: dict[str, str] | None = None):
+        self.index = (professors if isinstance(professors, DiskIndex)
+                      else MemoryIndex(professors))
+        self.professors = self.index.professors
         self.related = related or {}
-        self.docs = []  # (professor, paper or None, length)
-        self.texts = []  # each document's words in order, to look for phrases
-        self.index: dict[str, list[tuple[int, int]]] = {}  # term -> (doc number, count)
-        for prof in professors:
-            for text, paper in build_documents(prof):
-                tokens = tokenize(text)
-                for term, n in count_terms(tokens).items():
-                    self.index.setdefault(term, []).append((len(self.docs), n))
-                self.docs.append((prof, paper, len(tokens)))
-                self.texts.append(f" {' '.join(tokens)} ")
-        self.avgdl = sum(d[2] for d in self.docs) / max(len(self.docs), 1)
+        lengths = self.index.lengths
+        average = sum(lengths) / max(len(lengths), 1)
+        # BM25's share for a document's length: repeats add less in long texts.
+        self.norms = array("d", (self.K1 * (1 - self.B + self.B * n / average)
+                                 for n in lengths))
         # Someone's name has no related words: "James" must not find every John,
         # nor "trees" Professor Wood.
-        self.names = {t for p in professors for t in tokenize(p.get("name") or "")}
+        self.names = {t for p in self.professors for t in tokenize(p.get("name") or "")}
+        self.by_name = sorted(self.professors, key=lambda p: (
+            _last_name(p).casefold(), p["name"].casefold()))
+        # Opening a professor repeats the search that found them, and so does showing
+        # more of the list.
+        self._score = lru_cache(maxsize=8)(self._score)
 
     def _idf(self, n: float) -> float:
         """How telling a term is that n papers have."""
-        return math.log((len(self.docs) - n + 0.5) / (n + 0.5) + 1)
-
-    def _weigh(self, n: float, doc: int) -> float:
-        """BM25's count of a term: repeats add less and less, more so in long texts."""
-        norm = self.K1 * (1 - self.B + self.B * self.docs[doc][2] / self.avgdl)
-        return n * (self.K1 + 1) / (n + norm)
+        return math.log((len(self.norms) - n + 0.5) / (n + 0.5) + 1)
 
     def meanings(self, interest: str) -> Meanings:
         found = {}
@@ -233,28 +171,26 @@ class Matcher:
             return not allowed or (prof.get(key) or "").casefold() in {
                 a.casefold() for a in allowed}
 
+        def kept(profs: list[dict]) -> list[dict]:
+            return [p for p in profs if keep(p, "department", departments)
+                    and keep(p, "school", schools)]
+
         scored = self._score(interest) if interest.strip() else {}
         meanings = self.meanings(interest)
-        matched, rest = [], []
-        for prof in self.professors:
-            if not (keep(prof, "department", departments) and keep(prof, "school", schools)):
-                continue
-            if id(prof) in scored:
-                matched.append(scored[id(prof)])
-            else:
-                rest.append(Match(prof["name"], prof.get("email") or "",
-                                  prof.get("department") or "",
-                                  prof.get("confidence") or "none", 0.0, [], [], prof,
-                                  meanings))
+        matched = [scored[id(p)] for p in kept(self.professors) if id(p) in scored]
         matched.sort(key=lambda m: -m.score)
-        rest.sort(key=lambda m: (_last_name(m.professor).casefold(), m.name.casefold()))
-        return matched + rest
+        return matched + [self._no_match(p, meanings) for p in kept(self.by_name)
+                          if id(p) not in scored]
 
-    def _is_phrase(self, topic: str) -> bool:
-        """Whether some paper uses the topic as a phrase, as with "stock market"."""
-        tokens = tokenize(topic)
-        phrase = f" {' '.join(tokens)} "
-        return len(tokens) > 1 and any(phrase in text for text in self.texts)
+    def match_for(self, prof: dict, interest: str = "") -> Match:
+        """One of `professors`, with score 0 if they don't fit the interest."""
+        scored = self._score(interest) if interest.strip() else {}
+        return scored.get(id(prof)) or self._no_match(prof, self.meanings(interest))
+
+    @staticmethod
+    def _no_match(prof: dict, meanings: Meanings) -> Match:
+        return Match(prof["name"], prof.get("email") or "", prof.get("department") or "",
+                     prof.get("confidence") or "none", 0.0, [], [], prof, meanings)
 
     def _score(self, interest: str) -> dict[int, Match]:
         """A Match for each professor who fits the interest, or one topic of a list."""
@@ -291,40 +227,51 @@ class Matcher:
         If papers use the whole interest as a phrase, one with only some of its
         words is about something else: carbon stocks aren't the stock market.
         """
-        scores: dict[int, float] = Counter()  # doc number -> score
-        hits: dict[int, set[str]] = {}  # doc number -> terms
+        scores: dict[int, float] = {}  # doc number -> score
         meanings = self.meanings(interest)
+        norms, more = self.norms, self.K1 + 1
+        found: dict[str, dict[int, int]] = {}  # term -> doc number -> count
+        having = []  # for each word, the docs with it or something that stands for it
         for word, terms in meanings.items():
-            own = dict(self.index.get(singular(word), ()) if singular(word) in terms else ())
-            counts: dict[int, float] = Counter()
-            for term, (_, weight) in terms.items():
-                for doc, n in self.index.get(term, ()):
-                    counts[doc] += weight * n
-                    hits.setdefault(doc, set()).add(term)
+            for term in terms:
+                if term not in found:
+                    found[term] = self.index.postings(term)
+            own = found[singular(word)] if singular(word) in terms else {}
+            if len(terms) == 1 and own:
+                counts: dict[int, float] = own
+            else:
+                counts = {}
+                for term, (_, weight) in terms.items():
+                    for doc, n in found[term].items():
+                        counts[doc] = counts.get(doc, 0) + weight * n
+            having.append(counts)
             # Related words may lift a paper but never lower one: their own words
             # are what students mean most, and an exact rare word is a strong sign.
             # A paper with only a related word counts as part of a paper here.
             own_idf = self._idf(len(own))
             any_idf = self._idf(sum(min(n, 1) for n in counts.values()))
             for doc, n in counts.items():
-                scores[doc] += max(own_idf * self._weigh(own.get(doc, 0), doc),
-                                   any_idf * self._weigh(n, doc))
+                norm, mine = norms[doc], own.get(doc, 0)
+                scores[doc] = scores.get(doc, 0) + max(
+                    own_idf * (mine * more / (mine + norm)),
+                    any_idf * (n * more / (n + norm)))
 
-        if self._is_phrase(interest):
+        if self.index.has_phrase(tokenize(interest)):
             scores = {doc: score for doc, score in scores.items()
-                      if all(hits[doc] & terms.keys() for terms in meanings.values())}
+                      if all(doc in docs for docs in having)}
         by_prof: dict[int, list[int]] = {}
         for doc in scores:
-            by_prof.setdefault(id(self.docs[doc][0]), []).append(doc)
+            by_prof.setdefault(self.index.owners[doc], []).append(doc)
         matches = {}
-        for key, found in by_prof.items():
-            best = sorted(found, key=lambda doc: -scores[doc])[:self.BEST_PAPERS]
-            prof = self.docs[best[0]][0]
-            matches[key] = Match(
+        for owner, docs in by_prof.items():
+            best = sorted(docs, key=lambda doc: -scores[doc])[:self.BEST_PAPERS]
+            prof = self.professors[owner]
+            matches[id(prof)] = Match(
                 prof["name"], prof.get("email") or "", prof.get("department") or "",
                 prof.get("confidence") or "none", sum(scores[doc] for doc in best),
-                _found(meanings, set().union(*(hits[doc] for doc in best))),
-                [self.docs[doc][1] for doc in best if self.docs[doc][1]], prof, meanings)
+                _found(meanings, {term for term, docs in found.items()
+                                  if any(doc in docs for doc in best)}),
+                self.index.papers(best), prof, meanings)
         return matches
 
 
@@ -333,18 +280,23 @@ def _last_name(prof: dict) -> str:
     return prof.get("last_name") or (parts[-1] if parts else "")
 
 
+def source_file(data: Path = DATA) -> Path:
+    """Richest professor data available: summarized, else enriched, else roster."""
+    return next((data / name for name in SOURCES[:-1] if (data / name).exists()),
+                data / SOURCES[-1])
+
+
 def load_professors(data: Path = DATA) -> list[dict]:
-    """Richest professor data available: summarized, else enriched, else roster.
+    """Every professor in the richest file.
 
     The first two are generated and git-ignored, so a fresh clone only has the
     roster. Roster rows have no paper data and get confidence "none", which makes
     them findable by name and department only.
     """
-    for filename in ("professors_summarized.json", "professors_enriched.json"):
-        path = data / filename
-        if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
-    with (data / "professors.csv").open(newline="", encoding="utf-8") as fh:
+    path = source_file(data)
+    if path.suffix == ".json":
+        return json.loads(path.read_text(encoding="utf-8"))
+    with path.open(newline="", encoding="utf-8") as fh:
         return [{**row, "confidence": "none"} for row in csv.DictReader(fh)]
 
 

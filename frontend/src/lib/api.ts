@@ -1,5 +1,4 @@
 import "server-only";
-import { cache } from "react";
 
 /** Text in pieces. `hit` marks the words that matched. */
 export type Pieces = { text: string; hit: boolean }[];
@@ -25,11 +24,15 @@ export type Matched = Person & { matched_terms: string[]; papers: Paper[] };
 export type School = { name: string; departments: string[] };
 
 export type SearchResult = {
+  /** How many professors there are, and how many of them have papers. */
   total: number;
   with_papers: number;
   schools: School[];
-  matches: Matched[];
-  others: Person[];
+  matching: number;
+  /** How long the whole list is. `people` is the first part of it. */
+  listed: number;
+  /** Those who match, or everyone when nobody does. */
+  people: (Person & Partial<Matched>)[];
 };
 
 export type Draft = {
@@ -48,40 +51,26 @@ export type ProfessorDetail = Matched & {
   draft: Draft;
 };
 
-/** start.py passes the address. The fallback fits `python3 -m backend.api.server`. */
-const API = process.env.ICEBREAKER_API ?? "http://127.0.0.1:8000";
+/** start.py or Vercel passes the address. The fallback fits `python3 -m backend.api.server`. */
+const API = (process.env.ICEBREAKER_API ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
-/** "offline" when the Python side isn't running, null when nothing was found. */
-async function get<T>(
-  path: string,
-  query: Record<string, string>,
-): Promise<T | "offline" | null> {
-  let reply: Response;
+/** The matching engine's answer, 404 when there is no such professor, or 503. */
+export async function ask(what: "search" | "professor", question: unknown): Promise<Response> {
   try {
-    reply = await fetch(`${API}${path}?${new URLSearchParams(query)}`, {
+    const reply = await fetch(`${API}/api/${what}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(question),
       cache: "no-store",
     });
-  } catch {
-    return "offline";
+    if (reply.ok || reply.status === 404)
+      return Response.json(await reply.json(), { status: reply.status });
+    console.error(`The matching engine answered ${reply.status}.`);
+  } catch (error) {
+    console.error(
+      "The matching engine can’t be reached. On your own computer, start the site with: python3 start.py",
+      error,
+    );
   }
-  if (reply.status === 404) return null;
-  if (!reply.ok) throw new Error(`The matching engine answered ${reply.status}`);
-  return reply.json();
+  return new Response(null, { status: 503 });
 }
-
-export const searchProfessors = (query: {
-  interest: string;
-  school: string;
-  department: string;
-}) => get<SearchResult>("/api/professors", query);
-
-/** Cached for one page view, because the page and its title both ask for it. */
-export const getProfessor = cache((id: string, interest: string) =>
-  get<ProfessorDetail>(`/api/professors/${encodeURIComponent(id)}`, {
-    interest,
-  }),
-);
-
-/** One value from the address bar, where a name can appear more than once. */
-export const one = (value: string | string[] | undefined) =>
-  (Array.isArray(value) ? value[0] : value)?.trim() ?? "";

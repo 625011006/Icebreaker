@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from ..build_index import build, open_index
 from ..engine import DATA, Matcher, load_professors, split_topics, tokenize
 from ..eval import GOLDEN, evaluate
 from ..profile import build_documents
@@ -190,6 +191,25 @@ class MatcherTest(unittest.TestCase):
 
     def test_accents(self):
         self.assertEqual(tokenize("El Niño"), ["el", "nino"])
+
+
+class DiskIndexTest(unittest.TestCase):
+    def test_answers_exactly_like_the_index_in_memory(self):
+        people = [ADA, prof("Ann X", paper("Carbon stock of soil")), BEN,
+                  prof("Bob X", paper("A stock market crash"), paper("Deep learning")),
+                  prof("Cy Three", paper("Hidden"), confidence="low")]
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "professors_enriched.json").write_text(json.dumps(people))
+            build(d)
+            memory, disk = Matcher(people), Matcher(open_index(d))
+            self.assertEqual(disk.index.with_papers(), memory.index.with_papers())
+            for interest in ("", "stock market", "market of stock", "deep graphs", "AI",
+                             "reefs, stock market", "hidden", "mathematics"):
+                answers = [[(m.name, m.score, m.matched_terms, list(m.matched_papers),
+                             list(m.professor["papers"]) if m.confidence == "high" else [])
+                            for m in matcher.rank(interest)] for matcher in (memory, disk)]
+                self.assertEqual(*answers, interest)
 
 
 class LoadTest(unittest.TestCase):

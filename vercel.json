@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "website": {
+      "root": "frontend/",
+      "framework": "nextjs",
+      "bindings": [
+        { "type": "service", "service": "search", "format": "url", "env": "ICEBREAKER_API" }
+      ]
+    },
+    "search": {
+      "root": ".",
+      "entrypoint": "backend.api.wsgi:app",
+      "functions": {
+        "backend/api/wsgi.py": { "excludeFiles": "{frontend,**/tests}/**" }
+      }
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "website" } }],
+  "crons": [
+    { "path": "/api/keep-awake", "schedule": "0 1 * * *" },
+    { "path": "/api/keep-awake", "schedule": "0 7 * * *" },
+    { "path": "/api/keep-awake", "schedule": "0 13 * * *" },
+    { "path": "/api/keep-awake", "schedule": "0 19 * * *" }
+  ]
+}

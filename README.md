@@ -17,10 +17,11 @@ backend/     Python data pipeline (no web framework)
   draft/        write the email around the paper that matched
   demo/         CLI: interest -> matched professors + drafted email
 data/         source + generated data (professors.csv, portal_catalogue.md, ...)
-  api/          answers the website's questions, on this computer only
+  api/          answers the website's questions
 frontend/     student-facing website (Next.js)
 supabase/     the database tables for accounts (sign-in is optional to set up)
 start.py      starts the website and the matching engine together
+go_live.py    puts both online with Vercel, or updates them there
 docs/         project guide
 ```
 
@@ -49,7 +50,9 @@ python3 start.py
 ```
 
 Then open http://localhost:3000. Press Ctrl+C in Terminal to stop it. Only your own
-computer can open it, and it never sends email. It isn't online yet.
+computer can open it, and it never sends email.
+
+To put it online for free, follow [docs/GO_LIVE.md](docs/GO_LIVE.md).
 
 To make students sign in and see who uses the site, follow
 [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
