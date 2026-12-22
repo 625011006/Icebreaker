@@ -15,8 +15,10 @@ python3 start.py
 The website does no matching of its own. Its server asks `backend/api/server.py`,
 which uses `backend/match` and `backend/draft`. The browser never calls Python.
 
-- `src/app/page.tsx` - search, matches and the full list of professors
-- `src/app/professors/[id]/page.tsx` - one professor and the draft
+- `src/app/page.tsx` - the one page: search and the open professor on the left, the list on the right
+- `src/components/professor-list.tsx` - the list, its filters and the saved professors
+- `src/components/professor-panel.tsx` - one professor and the draft
+- `src/lib/saved.ts` - starred professors. They are kept in the student's own browser.
 - `src/components/draft-editor.tsx` - the editor. Edits are kept in the student's own browser.
 - `src/lib/api.ts` - the calls to Python and the shape of the answers
 
