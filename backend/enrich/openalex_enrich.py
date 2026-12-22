@@ -87,6 +87,37 @@ DEPT_FIELDS = {
     "Earth System Science": (
         {"Earth and Planetary Sciences", "Environmental Science"},
         {"Agricultural and Biological Sciences", "Engineering"}),
+    # Medicine is never a core field below. Many biologists publish in it, but so
+    # does the medical school, which is where a UCI namesake is most likely.
+    "Developmental and Cell Biology": (
+        {"Biochemistry, Genetics and Molecular Biology",
+         "Agricultural and Biological Sciences"},
+        {"Medicine", "Neuroscience", "Immunology and Microbiology", "Chemistry",
+         "Engineering", "Materials Science", "Physics and Astronomy",
+         "Mathematics", "Computer Science"}),
+    "Ecology and Evolutionary Biology": (
+        {"Agricultural and Biological Sciences", "Environmental Science",
+         "Biochemistry, Genetics and Molecular Biology"},
+        {"Earth and Planetary Sciences", "Immunology and Microbiology", "Medicine",
+         "Neuroscience", "Mathematics", "Computer Science", "Engineering"}),
+    "Molecular Biology and Biochemistry": (
+        {"Biochemistry, Genetics and Molecular Biology",
+         "Immunology and Microbiology", "Chemistry"},
+        {"Medicine", "Agricultural and Biological Sciences", "Neuroscience",
+         "Pharmacology, Toxicology and Pharmaceutics", "Chemical Engineering",
+         "Materials Science", "Engineering", "Physics and Astronomy",
+         "Computer Science"}),
+    "Neurobiology and Behavior": (
+        {"Neuroscience", "Psychology", "Biochemistry, Genetics and Molecular Biology"},
+        {"Medicine", "Agricultural and Biological Sciences", "Computer Science",
+         "Engineering", "Pharmacology, Toxicology and Pharmaceutics"}),
+    # Mostly joint appointees from mathematics, computing, engineering and medicine.
+    "Systems Biology": (
+        {"Biochemistry, Genetics and Molecular Biology", "Mathematics",
+         "Computer Science"},
+        {"Medicine", "Engineering", "Physics and Astronomy", "Neuroscience",
+         "Agricultural and Biological Sciences", "Immunology and Microbiology",
+         "Chemistry", "Materials Science"}),
 }
 
 # Teaching faculty often publish on education rather than on their department's

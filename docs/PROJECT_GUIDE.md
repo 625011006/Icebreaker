@@ -21,12 +21,13 @@ This file is the practical "how it works and how to run it" companion.
 
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
+- Roster for the School of Biological Sciences: 161 more current faculty across its five departments. Another 14 hold joint appointments and are listed under Physical Sciences. Papers and summaries have not been generated for this school yet.
 - Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for the 177 professors with a usable paper (13 are flagged as too thin to ask about). Generated on your machine, not committed.
 
 Not built yet:
-- The other ~13 UCI schools (only Physical Sciences has a roster adapter so far).
+- The other ~12 UCI schools (only Physical Sciences and Biological Sciences have roster adapters so far).
 - The last 5 professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
 - A real database, a website, and in-app sending.
@@ -64,7 +65,8 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `data/portal_catalogue.md` - status of all 14 UCI school websites and how hard each is to pull faculty from.
 - `data/professors_enriched.json` / `.csv` - roster joined with OpenAlex research data. Generated, git-ignored, regenerate locally.
 - `data/professors_summarized.json` - enriched data plus grounded AI summaries. Generated, git-ignored.
-- `backend/roster/build_roster.py` - builds the roster from UCI school sites. One adapter per school; only Physical Sciences is done.
+- `backend/pipeline/roster/` - builds the roster from UCI school sites. One adapter per school; Physical Sciences and Biological Sciences are done.
+- `backend/roster/build_roster.py` - the older roster script. Physical Sciences only.
 - `backend/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
 - `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Sonnet.
 - `backend/match/` - the matching engine: ranks professors for a research interest.
@@ -85,8 +87,10 @@ Run them from the repo root.
 
 Build the roster (fast, hits UCI sites):
 
-    python3 backend/roster/build_roster.py
+    python3 -m backend.pipeline.roster.build
     # writes data/professors.csv
+    # not backend/roster/build_roster.py: it only knows Physical Sciences and
+    # would drop the other schools from the file
 
 Enrich with OpenAlex research data (slow, paced to respect rate limits).
 Get a free API key first (https://openalex.org/signup, then Settings > API key) and put it in a git-ignored `.env` file in the repo root as `OPENALEX_API_KEY=your-key`:

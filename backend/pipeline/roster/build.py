@@ -25,6 +25,14 @@ from .models import CSV_COLUMNS, Professor
 DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 OUTPUT = DATA_DIR / "professors.csv"
 
+# One person whom two schools list under different addresses: other -> kept.
+# Two rows for one person must not stay, because paper matching then rejects both.
+SAME_PERSON = {
+    # Elizabeth Bess (Chemistry; Molecular Biology and Biochemistry). Which
+    # address is current is unconfirmed. This keeps the Physical Sciences one.
+    "enbess@uci.edu": "elizabeth.bess@uci.edu",
+}
+
 
 def run_adapters(names: list[str], *, use_cache: bool) -> tuple[list[Professor], dict]:
     """Run each adapter, isolating failures so one dead portal doesn't stop the run."""
@@ -83,6 +91,7 @@ def dedupe(profs: list[Professor]) -> list[Professor]:
     out = []
     for prof in profs:
         key = prof.email.strip().lower()
+        key = SAME_PERSON.get(key, key)
         if key in seen:
             continue
         seen.add(key)

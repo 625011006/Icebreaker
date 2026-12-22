@@ -30,7 +30,7 @@ Python 3, standard library only except the summary step (which needs `anthropic`
 Run from the repo root.
 
 ```
-python3 backend/roster/build_roster.py                 # -> data/professors.csv
+python3 -m backend.pipeline.roster.build               # -> data/professors.csv
 python3 backend/enrich/openalex_enrich.py              # -> data/professors_enriched.json (needs a free OPENALEX_API_KEY)
 python3 backend/summarize/generate_summaries.py         # -> data/professors_summarized.json (needs ANTHROPIC_API_KEY)
 python3 backend/demo/find_professors.py "black holes and galaxies"   # try the core loop
@@ -39,5 +39,6 @@ python3 backend/demo/find_professors.py "black holes and galaxies"   # try the c
 ## Status
 
 Physical Sciences (Math, Physics, Chemistry, Earth System Science) is covered end
-to end. Other UCI schools and the web app are next. See the project guide for
+to end. Biological Sciences is in the roster, but its papers and summaries have
+not been generated yet. Other UCI schools and the web app are next. See the project guide for
 details and the current roadmap.
