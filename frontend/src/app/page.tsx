@@ -106,7 +106,12 @@ export default async function Home(props: PageProps<"/">) {
           view={view}
           schools={found.schools}
           matches={found.matches.map((m) =>
-            row(m, `Mentions ${m.matched_terms.join(", ")}`),
+            row(
+              m,
+              m.papers.length > 0
+                ? `Mentions ${m.matched_terms.join(", ")}`
+                : "Only the name or department matches",
+            ),
           )}
           others={found.others.map((o) => row(o))}
         />

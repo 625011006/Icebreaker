@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from backend.draft.email_draft import clean, draft_email
-from backend.match.engine import (DATA, Match, Matcher, Meanings, load_professors,
+from backend.match.engine import (CODE_NAME, DATA, Match, Matcher, Meanings, load_professors,
                                   mentioned, tokenize)
 from backend.match.profile import build_documents, paper_text
 from backend.match.related import load_related
@@ -43,7 +43,7 @@ def web_link(url: str | None) -> str:
 def highlight(text: str, asked: set[str]) -> list[dict]:
     """The text in pieces, with the words that matched marked for highlighting."""
     parts: list[dict] = []
-    pieces = re.findall(r"\w+|\W+", text)
+    pieces = re.findall(CODE_NAME + r"|\w+|\W+", text, re.IGNORECASE)
     hits = [bool(asked & set(tokenize(p))) for p in pieces]
     for i, piece in enumerate(pieces):
         # A space between two marked words is marked too, so a phrase reads as one.

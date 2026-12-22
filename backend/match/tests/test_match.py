@@ -108,6 +108,14 @@ class MatcherTest(unittest.TestCase):
             "Chemistry", "Mathematics"])], ["Ben Two", "Di Four"])
         self.assertEqual(len(m.rank(departments=[])), 3)
 
+    def test_apostrophes_leave_no_stray_letters(self):
+        self.assertEqual(tokenize("Alzheimer's Parkinson’s"), ["alzheimer", "parkinson"])
+        self.assertEqual(tokenize("I'm into what doesn't kill cells"), ["kill", "cell"])
+        self.assertEqual(tokenize("O'Dowd's 5'-DNA"), ["o", "dowd", "5", "dna"])
+
+    def test_code_names_stay_whole(self):
+        self.assertEqual(tokenize("C++, C# and vitamin C"), ["c++", "c#", "vitamin", "c"])
+
     def test_plurals(self):
         self.assertEqual(tokenize("neutrinos galaxies physics glass analysis"),
                          ["neutrino", "galaxy", "physics", "glass", "analysis"])

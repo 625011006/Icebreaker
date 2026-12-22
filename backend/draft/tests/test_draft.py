@@ -61,6 +61,20 @@ class DraftTest(unittest.TestCase):
         self.assertIn("no confirmed papers", without.warning)
         self.assertIn("I'm interested in [your research interest]", without.body)
 
+    def test_department_match_never_drafts_about_an_unrelated_paper(self):
+        reefs = paper("Reefs.", title="Coral reefs")
+        found = draft(reefs, interest="earth", department="Earth System Science")
+        self.assertIsNone(found.paper)
+        self.assertIn("None of this professor's papers", found.warning)
+
+    def test_department_match_finds_the_paper_outside_the_best_five(self):
+        # The short papers rank higher on the department's name alone.
+        short = [paper("Reefs.", title=f"Coral {n}") for n in "abcdef"]
+        filler = " ".join(f"word{i}" for i in range(100))
+        long = paper(f"Earth. {filler}", title=filler)
+        found = draft(*short, long, interest="earth")
+        self.assertIs(found.paper, long)
+
     def test_blanks_leave_out_brackets_from_the_paper(self):
         d = draft(paper(FOUND, title="A [2+2] route to glaciers"))
         self.assertIn("[skills]", d.blanks)

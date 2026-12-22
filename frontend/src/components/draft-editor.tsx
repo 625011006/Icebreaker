@@ -58,7 +58,18 @@ function Editor({
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const edited = text.subject !== draft.subject || text.body !== draft.body;
-  const blanks = draft.blanks.filter((blank) => text.body.includes(blank));
+  // Where each blank left in the email starts and ends. "[your name]" is there twice.
+  const blanks = draft.blanks
+    .flatMap((blank) => {
+      const found: [number, number][] = [];
+      let at = text.body.indexOf(blank);
+      while (at >= 0) {
+        found.push([at, at + blank.length]);
+        at = text.body.indexOf(blank, at + 1);
+      }
+      return found;
+    })
+    .sort((a, b) => a[0] - b[0]);
 
   function change(next: Text) {
     setText(next);
@@ -70,18 +81,8 @@ function Editor({
     const box = bodyRef.current;
     if (!box) return;
     // The nearest blank after the cursor, or the first one again.
-    const starts = blanks.flatMap((blank) => {
-      const found: [number, number][] = [];
-      let at = text.body.indexOf(blank);
-      while (at >= 0) {
-        found.push([at, at + blank.length]);
-        at = text.body.indexOf(blank, at + 1);
-      }
-      return found;
-    });
-    starts.sort((a, b) => a[0] - b[0]);
     const [start, end] =
-      starts.find(([from]) => from >= box.selectionEnd) ?? starts[0];
+      blanks.find(([from]) => from >= box.selectionEnd) ?? blanks[0];
     box.focus();
     box.setSelectionRange(start, end);
   }

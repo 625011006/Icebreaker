@@ -44,11 +44,19 @@ def singular(word: str) -> str:
     return word[:-1]
 
 
+# Language names that would lose what tells them from the letter.
+CODE_NAME = r"\bc\+\+|\b[cf]#"
+WORD = re.compile(CODE_NAME + r"|[a-z0-9]+")
+# The end of "Alzheimer's" and "I'm", and all of "doesn't". Split at the apostrophe,
+# they would leave an "s", "m" or "t" that matches hundreds of papers.
+APOSTROPHE = re.compile(r"\b[a-z]+n['’]t\b|(?<=[a-z])['’](?:s|m|d|re|ve|ll)\b")
+
+
 def words(text: str) -> list[str]:
     # Fold accents so "Niño" and "nino" are the same word.
     text = unicodedata.normalize("NFKD", text)
     text = "".join(c for c in text if not unicodedata.combining(c)).lower()
-    return [t for t in re.findall(r"[a-z0-9]+", text) if t not in STOP]
+    return [t for t in WORD.findall(APOSTROPHE.sub(" ", text)) if t not in STOP]
 
 
 def tokenize(text: str) -> list[str]:
