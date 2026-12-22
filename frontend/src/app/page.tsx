@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
+import { AccountSync } from "@/components/account-sync";
 import { Notice, Offline } from "@/components/notice";
 import { ProfessorList, type Row } from "@/components/professor-list";
 import { ProfessorPanel } from "@/components/professor-panel";
 import { SearchForm } from "@/components/search-form";
+import { SignIn } from "@/components/sign-in";
 import { type Person, getProfessor, one, searchProfessors } from "@/lib/api";
 import { type View, link } from "@/lib/links";
+import { getStudent } from "@/lib/supabase/server";
 
 async function readView({ searchParams }: PageProps<"/">): Promise<View> {
   const params = await searchParams;
@@ -20,7 +24,7 @@ async function readView({ searchParams }: PageProps<"/">): Promise<View> {
 
 export async function generateMetadata(props: PageProps<"/">): Promise<Metadata> {
   const { p, q } = await readView(props);
-  const found = p ? await getProfessor(p, q) : null;
+  const found = p && (await getStudent()) ? await getProfessor(p, q) : null;
   return found && found !== "offline" ? { title: `Email to ${found.name}` } : {};
 }
 
@@ -34,6 +38,11 @@ const row = ({ id, name, department }: Person, note?: string): Row => ({
 export default async function Home(props: PageProps<"/">) {
   const view = await readView(props);
   const { q, school, department, p } = view;
+  const student = await getStudent();
+  if (!student) {
+    const { signin } = await props.searchParams;
+    return <SignIn next={link(view)} failed={one(signin) === "failed"} />;
+  }
   const [found, professor] = await Promise.all([
     searchProfessors({ interest: q, school, department }),
     p ? getProfessor(p, q) : null,
@@ -48,11 +57,15 @@ export default async function Home(props: PageProps<"/">) {
   return (
     <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_21rem]">
       <main className="min-w-0 px-5 pb-12 sm:px-8 lg:pr-14 lg:pb-20">
-        <header className="py-6">
+        <header className="flex items-center justify-between py-6">
           <Link href="/" className="font-display text-xl font-bold">
             IceBreaker
           </Link>
+          {student !== "off" && <AccountMenu email={student.email} />}
         </header>
+        {student !== "off" && (
+          <AccountSync studentId={student.id} q={q} p={professor ? p : ""} />
+        )}
         <div className={p ? "" : "pt-6 lg:pt-24"}>
           <SearchForm view={view} />
         </div>

@@ -5,6 +5,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import type { ProfessorDetail } from "@/lib/api";
+import { draftKey } from "@/lib/browser-storage";
 import { DraftEditor } from "./draft-editor";
 import { PaperLine } from "./paper-line";
 import { StarButton } from "./star-button";
@@ -64,7 +65,7 @@ export function ProfessorPanel({
         <DraftEditor
           key={`${id}|${interest}`}
           professorId={id}
-          storageKey={`draft|${id}|${interest}`}
+          storageKey={draftKey(id, interest)}
           draft={draft}
         />
       </div>

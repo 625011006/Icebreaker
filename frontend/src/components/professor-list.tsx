@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { School } from "@/lib/api";
 import { type View, link } from "@/lib/links";
 import { useSaved } from "@/lib/saved";
+import { hasAccounts } from "@/lib/supabase/keys";
 import { StarButton } from "./star-button";
 
 /** What one row needs. `note` says why the professor is in the list. */
@@ -204,7 +205,9 @@ function Saved({ view }: { view: View }) {
         }))}
       />
       <p className="px-5 py-4 text-sm text-muted-foreground">
-        Saved in this browser, on this computer.
+        {hasAccounts
+          ? "Saved in your account."
+          : "Saved in this browser, on this computer."}
       </p>
     </>
   );

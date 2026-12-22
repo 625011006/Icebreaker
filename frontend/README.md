@@ -18,8 +18,8 @@ which uses `backend/match` and `backend/draft`. The browser never calls Python.
 - `src/app/page.tsx` - the one page: search and the open professor on the left, the list on the right
 - `src/components/professor-list.tsx` - the list, its filters and the saved professors
 - `src/components/professor-panel.tsx` - one professor and the draft
-- `src/lib/saved.ts` - starred professors. They are kept in the student's own browser.
-- `src/components/draft-editor.tsx` - the editor. Edits are kept in the student's own browser.
+- `src/lib/saved.ts` and `src/lib/drafts.ts` - starred professors and edited drafts
+- `src/components/draft-editor.tsx` - the editor
 - `src/lib/api.ts` - the calls to Python and the shape of the answers
 
 ## Buttons, menus and other building blocks
@@ -38,6 +38,22 @@ Colours are in `src/app/globals.css` under shadcn's names, such as `primary` and
 The first components were written by hand to match shadcn's "new-york" style, because
 its download site couldn't be reached at the time. `npx shadcn@latest add button --diff`
 compares one with the official version.
+
+## Accounts
+
+Sign-in is off until `.env.local` has the two Supabase settings
+([setup steps](../docs/SUPABASE_SETUP.md)). Without them, stars and drafts stay in the
+browser (`src/lib/browser-storage.ts`). With them, everyone must sign in with Google:
+
+- `src/proxy.ts` renews the session, and `src/app/page.tsx` shows the sign-in page to
+  anyone who isn't signed in
+- `src/app/auth/callback/route.ts` - where Google sends students back to
+- `src/lib/account.ts` - loads and saves the student's stars and drafts, and counts use
+- `src/components/what-is-kept.tsx` - what students are told is recorded
+- `../supabase/migrations/` - the tables, and the rules for who can see what
+
+`npm test` runs the tests here. The database rules have their own:
+`python3 -m unittest backend.db.tests.test_accounts` in the repo root (needs PostgreSQL).
 
 To run the two halves in separate Terminal windows, use `python3 -m backend.api.server`
 in the repo root and `npm run dev` here.

@@ -18,13 +18,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAccount } from "@/lib/account";
 import type { Draft } from "@/lib/api";
+import {
+  type SavedDraft,
+  type Text,
+  readBrowserDraft,
+} from "@/lib/browser-storage";
+import { saveDraft } from "@/lib/drafts";
 import { useSaved } from "@/lib/saved";
-
-type Text = { subject: string; body: string };
-
-/** `original` is the draft before any edits. Drafts stored by older versions lack it. */
-type Stored = Text & { original?: Text };
+import { hasAccounts } from "@/lib/supabase/keys";
 
 /** The blanks a draft leaves, such as "[your name]". They are listed by their first word
  * because paper titles have brackets too. The same list is in backend/draft/email_draft.py. */
@@ -32,62 +35,52 @@ const BLANK = /\[(?:your|year|major|relevant|skills|Add)\b[^\]]*\]/g;
 
 const same = (a: Text, b: Text) => a.subject === b.subject && a.body === b.body;
 
-/** The student's saved version. Storage can be off, for example in private windows. */
-function readSaved(key: string): Stored | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
-    return typeof saved?.subject === "string" && typeof saved?.body === "string"
-      ? saved
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, text: Stored | null) {
-  try {
-    if (text) localStorage.setItem(key, JSON.stringify(text));
-    else localStorage.removeItem(key);
-  } catch {
-    // The draft still works. It just won't be there after a reload.
-  }
-}
-
 const noChanges = () => () => {};
 
 type Props = { professorId: string; storageKey: string; draft: Draft };
 
 export function DraftEditor(props: Props) {
-  // The server can't see saved edits, so the editor starts over in the browser.
+  // The server can't see saved edits, so the editor starts over once they are known.
   const inBrowser = useSyncExternalStore(
     noChanges,
     () => true,
     () => false,
   );
-  return <Editor key={String(inBrowser)} {...props} inBrowser={inBrowser} />;
+  const account = useAccount();
+  const ready = hasAccounts ? account.status === "ready" : inBrowser;
+  const stored = !ready
+    ? null
+    : hasAccounts
+      ? (account.drafts.get(props.storageKey) ?? null)
+      : readBrowserDraft(props.storageKey);
+  return <Editor key={String(ready)} {...props} ready={ready} stored={stored} />;
 }
 
 function Editor({
   professorId,
   storageKey,
   draft,
-  inBrowser,
-}: Props & { inBrowser: boolean }) {
+  ready,
+  stored,
+}: Props & {
+  /** Whether what the student saved has been read. */
+  ready: boolean;
+  stored: SavedDraft | null;
+}) {
   // The server picks new random formats each time it is asked, even while this
   // professor stays open. So the ones from the first time are kept.
   const [formats] = useState<Text[]>(() => [
     { subject: draft.subject, body: draft.body },
     ...draft.others,
   ]);
-  const [{ text, original }, setDraft] = useState(() => {
-    const stored = inBrowser ? readSaved(storageKey) : null;
-    return stored
+  const [{ text, original }, setDraft] = useState(() =>
+    stored
       ? {
           text: { subject: stored.subject, body: stored.body },
           original: stored.original ?? formats[0],
         }
-      : { text: formats[0], original: formats[0] };
-  });
+      : { text: formats[0], original: formats[0] },
+  );
   const [status, setStatus] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
@@ -96,11 +89,11 @@ function Editor({
   // A saved professor keeps the same email, even if the student hasn't edited it.
   const starred = useSaved().some((s) => s.id === professorId);
   useEffect(() => {
-    // Before `inBrowser`, the stored draft hasn't been read and must not be replaced.
-    if (!inBrowser) return;
-    if (starred || edited) save(storageKey, { ...text, original });
-    else save(storageKey, null);
-  }, [inBrowser, starred, edited, storageKey, text, original]);
+    // Before `ready`, the stored draft hasn't been read and must not be replaced.
+    if (!ready) return;
+    if (starred || edited) saveDraft(storageKey, { ...text, original });
+    else saveDraft(storageKey, null);
+  }, [ready, starred, edited, storageKey, text, original]);
 
   // Where each blank left in the email starts and ends. "[your name]" is there twice.
   const blanks = [...text.body.matchAll(BLANK)].map(
@@ -193,6 +186,8 @@ function Editor({
           <Input
             id="subject"
             value={text.subject}
+            // Typing before the account has loaded would be lost.
+            readOnly={hasAccounts && !ready}
             onChange={(e) => change({ ...text, subject: e.target.value })}
           />
         </div>
@@ -205,6 +200,7 @@ function Editor({
             ref={bodyRef}
             rows={18}
             value={text.body}
+            readOnly={hasAccounts && !ready}
             onChange={(e) => change({ ...text, body: e.target.value })}
             className="min-h-80 leading-relaxed"
           />

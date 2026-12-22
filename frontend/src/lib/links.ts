@@ -20,3 +20,14 @@ export function link({ q, school, department, p, saved }: Partial<View>) {
   const query = params.toString();
   return query ? `/?${query}` : "/";
 }
+
+/** Where to go after signing in. Anything that isn't a page here becomes the home page. */
+export function pageOnThisSite(next: string | null, origin: string): URL {
+  const home = new URL("/", origin);
+  try {
+    const url = new URL(next ?? "/", origin);
+    return url.origin === home.origin ? url : home;
+  } catch {
+    return home;
+  }
+}
