@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-CONTACT = "urquidim@uci.edu"
+CONTACT = "matthyl7@uci.edu"
 UCI = "I204250578"
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"

@@ -31,7 +31,7 @@ from urllib.parse import urlparse
 
 # Politeness identifier sent to public APIs so admins can contact us instead
 # of silently blocking. Point this at whoever is running the pipeline.
-CONTACT = "urquidim@uci.edu"
+CONTACT = "matthyl7@uci.edu"
 USER_AGENT = f"IceBreaker-UCI-student-project/0.1 (+mailto:{CONTACT})"
 
 CACHE_DIR = Path(__file__).resolve().parents[3] / ".cache" / "roster"

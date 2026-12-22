@@ -31,7 +31,7 @@ from dataclasses import dataclass, asdict, field
 from pathlib import Path
 from typing import Iterable
 
-CONTACT = "urquidim@uci.edu"  # politeness identifier sent to public APIs
+CONTACT = "matthyl7@uci.edu"  # politeness identifier sent to public APIs
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@uci\.edu")
 
