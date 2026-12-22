@@ -35,12 +35,14 @@
     "query": "chemistry but with coding",
     "expected": [
       "Filipp Ulrich Furche",
-      "Kieron Burke"
+      "Kieron Burke",
+      "Ray Luo"
     ],
     "note": "interdisciplinary; computational chemistry",
     "sources": [
       "https://ffgroup.chem.uci.edu/",
-      "https://dft.uci.edu/projects.php"
+      "https://dft.uci.edu/projects.php",
+      "https://champ.uci.edu/areas-of-research/bio/"
     ]
   },
   {
@@ -110,21 +112,26 @@
       "Sergey Nizkorodov",
       "Manabu Shiraiwa",
       "Annmarie Carlton",
-      "James Smith"
+      "James Smith",
+      "Celia Faiola"
     ],
     "note": "source lists AirUCI members, not each person's topic",
     "sources": [
-      "https://airuci.uci.edu/sites/default/files/BrochureORU_2025_bifold_0.pdf"
+      "https://airuci.uci.edu/sites/default/files/BrochureORU_2025_bifold_0.pdf",
+      "https://ecoevo.bio.uci.edu/?p=3469"
     ]
   },
   {
     "query": "making new antibiotics",
     "expected": [
-      "James Nowick"
+      "James Nowick",
+      "Albert Siryaporn"
     ],
     "note": "",
     "sources": [
-      "https://webapps.ps.uci.edu/news/2728"
+      "https://webapps.ps.uci.edu/news/2728",
+      "https://cmb.uci.edu/all-faculty",
+      "https://microbiome.uci.edu/microbiome-people/"
     ]
   },
   {
@@ -155,11 +162,13 @@
     "expected": [
       "Roman Vershynin",
       "Anna Ma",
-      "Jack Xin"
+      "Jack Xin",
+      "Babak Shahbaba"
     ],
     "note": "UNVERIFIED: Ma and Xin are from general knowledge",
     "sources": [
-      "https://www.math.uci.edu/node/36257"
+      "https://www.math.uci.edu/node/36257",
+      "https://ics.uci.edu/~babaks/research.html"
     ]
   },
   {
@@ -169,12 +178,15 @@
       "Qing Nie",
       "Jun Allard",
       "German A. Enciso Ruiz",
-      "Jack Xin"
+      "Jack Xin",
+      "Arthur D. Lander",
+      "Lee Bardwell"
     ],
     "note": "interdisciplinary; source lists the math-of-disease group",
     "sources": [
       "https://ps.uci.edu/category/research-areas/math-disease",
-      "https://www.math.uci.edu/~lowengrb/RESEARCH/tumor.php"
+      "https://www.math.uci.edu/~lowengrb/RESEARCH/tumor.php",
+      "https://cmb.uci.edu/all-faculty"
     ]
   },
   {
@@ -225,11 +237,15 @@
       "James T. Randerson",
       "Michael L. Goulden",
       "Susan E Trumbore",
-      "Claudia Czimczik"
+      "Claudia Czimczik",
+      "Steven Allison",
+      "Kathleen Treseder"
     ],
     "note": "",
     "sources": [
-      "https://www.ess.uci.edu/land-ecosystems-and-land-use-change"
+      "https://www.ess.uci.edu/land-ecosystems-and-land-use-change",
+      "https://microbiome.uci.edu/microbiome-people/",
+      "https://ecoevo.bio.uci.edu/?p=3469"
     ]
   },
   {
@@ -247,11 +263,15 @@
   {
     "query": "glowing molecules to see inside living cells",
     "expected": [
-      "Jennifer A. Prescher"
+      "Jennifer A. Prescher",
+      "Michelle Digman",
+      "Xiaoyu Shi"
     ],
     "note": "vocabulary gap: bioluminescence imaging",
     "sources": [
-      "https://ps.uci.edu/node/332"
+      "https://ps.uci.edu/node/332",
+      "https://faculty.sites.uci.edu/digmanlab/research/",
+      "https://www.shilab.bio.uci.edu/research"
     ]
   },
   {
@@ -263,6 +283,79 @@
     "note": "UNVERIFIED: Xin is from general knowledge; name spelled as in the roster",
     "sources": [
       "https://engineering.uci.edu/node/3774"
+    ]
+  },
+  {
+    "query": "why people lose their memory when they get old",
+    "expected": [
+      "Kim Green",
+      "Joshua Grill",
+      "Frank LaFerla",
+      "Edwin S. Monuki",
+      "Vivek Swarup",
+      "Huixin Xu",
+      "Michael Yassa"
+    ],
+    "note": "biology; written by Claude, not a student; vocabulary gap: Alzheimer's, dementia",
+    "sources": [
+      "https://www.mind.uci.edu/team/faculty/"
+    ]
+  },
+  {
+    "query": "how the immune system fights viruses",
+    "expected": [
+      "Roberto Tinoco",
+      "Donald Forthal",
+      "Nir Drayman",
+      "Benjamin R. Morehouse"
+    ],
+    "note": "biology; written by Claude, not a student",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty"
+    ]
+  },
+  {
+    "query": "bacteria in your gut and how they affect your health",
+    "expected": [
+      "Travis Wiles",
+      "Katrine Whiteson",
+      "Jennifer Martiny",
+      "Donovan German",
+      "Elizabeth Bess"
+    ],
+    "note": "biology; written by Claude, not a student; vocabulary gap: microbiome",
+    "sources": [
+      "https://microbiome.uci.edu/microbiome-people/",
+      "https://www.bio.uci.edu/uci-fiber-force-study-finds-high-fiber-diet-brings-significant-changes-to-human-gut-microbiome/"
+    ]
+  },
+  {
+    "query": "how animals run, jump and swim",
+    "expected": [
+      "Eman Azizi",
+      "Monica Daley",
+      "Matt McHenry",
+      "Christopher M. Martinez",
+      "Catherine Loudon"
+    ],
+    "note": "biology; written by Claude, not a student; vocabulary gap: biomechanics, locomotion",
+    "sources": [
+      "https://compphys.bio.uci.edu/lab-members/"
+    ]
+  },
+  {
+    "query": "can the body regrow parts after an injury",
+    "expected": [
+      "Maksim Plikus",
+      "Katherine Thompson-Peer",
+      "Michael Parsons",
+      "Oswald Steward"
+    ],
+    "note": "biology; written by Claude, not a student; vocabulary gap: regeneration",
+    "sources": [
+      "https://cmb.uci.edu/all-faculty",
+      "https://cmb.uci.edu/developmental-and-stem-cell-biology",
+      "https://www.reeve.uci.edu/research/regeneration-to-reverse-paralysis"
     ]
   }
 ]
