@@ -132,11 +132,11 @@ def loose_match_warning(paper: dict, meanings: Meanings) -> str:
     if len(shared) * 2 >= len(meanings):
         return ""
     return (f"Loose match: of your words, this paper only mentions "
-            f"{', '.join(shared) or 'none'}. Check that it fits before you write.")
+            f"{', '.join(shared)}. Check that it fits before you write.")
 
 
 def pick_paper(papers: list[dict], meanings: Meanings) -> dict | None:
-    """The paper that mentions the most of the student's words.
+    """The paper that mentions the most of the student's words, or None if none does.
 
     Chosen from the papers the matcher ranked (its best five), but not by its
     score: a paper can top that by repeating one word, as Rignot's snow-energy
@@ -144,13 +144,17 @@ def pick_paper(papers: list[dict], meanings: Meanings) -> dict | None:
     Stream speed-up paper. Counting distinct words favours the paper about more
     of the interest. Ties keep the matcher's order, so its score decides them.
     """
+    papers = [p for p in papers if mentioned(meanings, paper_text(p))]
     return max(papers, default=None,
                key=lambda p: len(mentioned(meanings, paper_text(p))))
 
 
 def draft_email(match: Match, interest: str) -> Draft:
     prof = match.professor
-    paper = pick_paper(match.matched_papers, match.meanings)
+    # Every paper is scored with the department's name, so "cells" finds all of Cell
+    # Biology's. The best five can then be ones that never mention it.
+    paper = (pick_paper(match.matched_papers, match.meanings)
+             or pick_paper([p for _, p in build_documents(prof) if p], match.meanings))
     topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ") or "[your research interest]"
     last = prof.get("last_name") or match.name.split()[-1]
     intro = "My name is [your name], and I'm a [year] [major] major at UCI. "
