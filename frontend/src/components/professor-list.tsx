@@ -2,6 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { School } from "@/lib/api";
 import { type View, link } from "@/lib/links";
 import { useSaved } from "@/lib/saved";
@@ -11,9 +27,7 @@ import { StarButton } from "./star-button";
 export type Row = { id: string; name: string; department: string; note?: string };
 
 const TOP = 5;
-const TOGGLE = "cursor-pointer px-5 py-4 text-sm font-semibold text-action";
-const FILTER =
-  "h-9 w-full rounded-md border border-line bg-page px-2 text-sm text-ink";
+const EVERY = "all"; // a select item can't have an empty value
 
 function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
   return (
@@ -24,8 +38,8 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
         return (
           <li
             key={row.id}
-            className={`flex items-center gap-1 border-b border-line pr-2 hover:bg-panel ${
-              open ? "bg-panel shadow-[inset_4px_0_0_var(--action)]" : ""
+            className={`flex items-center gap-1 border-b pr-2 hover:bg-muted ${
+              open ? "bg-muted shadow-[inset_4px_0_0_var(--primary)]" : ""
             }`}
           >
             <Link
@@ -34,9 +48,9 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
               className="min-w-0 flex-1 py-3 pl-5"
             >
               <span className="block font-medium">{row.name}</span>
-              <span className="block text-sm text-muted">{row.department}</span>
+              <span className="block text-sm text-muted-foreground">{row.department}</span>
               {row.note && (
-                <span className="block text-sm text-muted">{row.note}</span>
+                <span className="block text-sm text-muted-foreground">{row.note}</span>
               )}
             </Link>
             <StarButton
@@ -59,46 +73,58 @@ function Filters({ view, schools }: { view: View; schools: School[] }) {
   const shown = view.school
     ? schools.filter((s) => s.name === view.school)
     : schools;
+  const value = (picked: string) => (picked === EVERY ? "" : picked);
   return (
     <div className="space-y-2 px-5 pt-4">
-      <select
-        aria-label="School"
-        value={view.school}
-        className={FILTER}
+      <Select
+        value={view.school || EVERY}
         // The chosen department may not exist in the new school, so it is cleared.
-        onChange={(e) =>
-          router.push(link({ ...view, school: e.target.value, department: "" }))
+        onValueChange={(school) =>
+          router.push(link({ ...view, school: value(school), department: "" }))
         }
       >
-        <option value="">All schools</option>
-        {schools.map((s) => (
-          <option key={s.name}>{s.name}</option>
-        ))}
-      </select>
-      <select
-        aria-label="Department"
-        value={view.department}
-        className={FILTER}
-        onChange={(e) =>
-          router.push(link({ ...view, department: e.target.value }))
+        <SelectTrigger aria-label="School" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={EVERY}>All schools</SelectItem>
+          {schools.map((s) => (
+            <SelectItem key={s.name} value={s.name}>
+              {s.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={view.department || EVERY}
+        onValueChange={(department) =>
+          router.push(link({ ...view, department: value(department) }))
         }
       >
-        <option value="">All departments</option>
-        {shown.map((s) => (
-          <optgroup key={s.name} label={s.name}>
-            {s.departments.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
+        <SelectTrigger aria-label="Department" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={EVERY}>All departments</SelectItem>
+          {shown.map((s) => (
+            <SelectGroup key={s.name}>
+              <SelectLabel>{s.name}</SelectLabel>
+              {s.departments.map((d) => (
+                <SelectItem key={d} value={d}>
+                  {d}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="border-b border-line px-5 pt-5 pb-3 font-display text-lg font-semibold">
+    <h2 className="border-b px-5 pt-5 pb-3 font-display text-lg font-semibold">
       {children}
     </h2>
   );
@@ -131,21 +157,29 @@ function Results({
           : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`}
       </Heading>
       <Rows rows={matches.slice(0, TOP)} view={view} />
-      {rest.length > 0 && (
-        <details>
-          <summary className={TOGGLE}>
-            {rest.length} lower-ranked{" "}
-            {rest.length === 1 ? "match" : "matches"}
-          </summary>
-          <Rows rows={rest} view={view} />
-        </details>
-      )}
-      {others.length > 0 && (
-        <details>
-          <summary className={TOGGLE}>{others.length} without a match</summary>
-          <Rows rows={others} view={view} />
-        </details>
-      )}
+      <Accordion type="multiple">
+        {rest.length > 0 && (
+          <AccordionItem value="rest">
+            <AccordionTrigger className="px-5 text-sm">
+              {rest.length} lower-ranked{" "}
+              {rest.length === 1 ? "match" : "matches"}
+            </AccordionTrigger>
+            <AccordionContent className="border-t pb-0">
+              <Rows rows={rest} view={view} />
+            </AccordionContent>
+          </AccordionItem>
+        )}
+        {others.length > 0 && (
+          <AccordionItem value="others">
+            <AccordionTrigger className="px-5 text-sm">
+              {others.length} without a match
+            </AccordionTrigger>
+            <AccordionContent className="border-t pb-0">
+              <Rows rows={others} view={view} />
+            </AccordionContent>
+          </AccordionItem>
+        )}
+      </Accordion>
     </>
   );
 }
@@ -154,7 +188,7 @@ function Saved({ view }: { view: View }) {
   const saved = useSaved();
   if (saved.length === 0)
     return (
-      <p className="px-5 py-6 text-muted">
+      <p className="px-5 py-6 text-muted-foreground">
         Nobody saved yet. Press the star next to a professor to keep them here
         for later.
       </p>
@@ -169,7 +203,7 @@ function Saved({ view }: { view: View }) {
           note: s.q ? `For “${s.q}”` : undefined,
         }))}
       />
-      <p className="px-5 py-4 text-sm text-muted">
+      <p className="px-5 py-4 text-sm text-muted-foreground">
         Saved in this browser, on this computer.
       </p>
     </>
@@ -187,34 +221,33 @@ export function ProfessorList({
   matches: Row[];
   others: Row[];
 }) {
+  const router = useRouter();
   const count = useSaved().length;
-  const tab = (saved: boolean, label: string) => (
-    <Link
-      href={link({ ...view, saved })}
-      aria-current={view.saved === saved ? "page" : undefined}
-      className={`flex-1 border-b-2 py-3 text-center text-sm font-semibold ${
-        view.saved === saved
-          ? "border-action text-action"
-          : "border-line text-muted hover:text-ink"
-      }`}
-    >
-      {label}
-    </Link>
-  );
   return (
-    <>
-      <nav aria-label="Professor lists" className="sticky top-0 z-10 flex bg-page">
-        {tab(false, view.q ? "Results" : "All professors")}
-        {tab(true, count > 0 ? `Saved (${count})` : "Saved")}
-      </nav>
-      {view.saved ? (
+    <Tabs
+      value={view.saved ? "saved" : "results"}
+      onValueChange={(tab) =>
+        router.push(link({ ...view, saved: tab === "saved" }))
+      }
+      className="gap-0"
+    >
+      <div className="sticky top-0 z-10 bg-background px-5 pt-4 pb-1">
+        <TabsList aria-label="Professor lists" className="w-full">
+          <TabsTrigger value="results">
+            {view.q ? "Results" : "All professors"}
+          </TabsTrigger>
+          <TabsTrigger value="saved">
+            {count > 0 ? `Saved (${count})` : "Saved"}
+          </TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="results">
+        <Filters view={view} schools={schools} />
+        <Results view={view} matches={matches} others={others} />
+      </TabsContent>
+      <TabsContent value="saved">
         <Saved view={view} />
-      ) : (
-        <>
-          <Filters view={view} schools={schools} />
-          <Results view={view} matches={matches} others={others} />
-        </>
-      )}
-    </>
+      </TabsContent>
+    </Tabs>
   );
 }

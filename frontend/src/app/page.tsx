@@ -68,7 +68,7 @@ export default async function Home(props: PageProps<"/">) {
           {p && (
             <Link
               href={link({ ...view, p: "" })}
-              className="block font-semibold text-action hover:underline lg:hidden"
+              className="block font-semibold text-primary hover:underline lg:hidden"
             >
               Back to the list
             </Link>
@@ -85,7 +85,7 @@ export default async function Home(props: PageProps<"/">) {
               object. “Glaciers” finds more than “cold places”.
             </Notice>
           ) : (
-            <p className="hidden max-w-md text-lg text-muted lg:block">
+            <p className="hidden max-w-md text-lg text-muted-foreground lg:block">
               {q
                 ? "Pick a professor on the right to see the matching papers and a draft email."
                 : "Say what you’re curious about, or pick a professor on the right."}
@@ -98,7 +98,7 @@ export default async function Home(props: PageProps<"/">) {
       <aside
         key={view.saved ? "saved" : `${q}|${school}|${department}`}
         aria-label="Professors"
-        className={`border-line lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto lg:border-x ${
+        className={`lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto lg:border-x ${
           p ? "hidden" : ""
         }`}
       >

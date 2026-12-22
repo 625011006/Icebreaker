@@ -1,59 +1,93 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+/* shadcn/ui's colour names, in IceBreaker's colours. Dark mode follows the computer. */
 :root {
-  --page: #ffffff;
-  --ink: #15223b;
-  --muted: #56627a;
-  --line: #d9e0ea;
-  --panel: #f3f6fa;
-  --action: #1d4ed8;
-  --on-action: #ffffff;
-  /* The highlighter: it marks the words that matched, and nothing else. */
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #15223b;
+  --card: #f3f6fa;
+  --card-foreground: #15223b;
+  --popover: #ffffff;
+  --popover-foreground: #15223b;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f6fa;
+  --secondary-foreground: #15223b;
+  --muted: #f3f6fa;
+  --muted-foreground: #56627a;
+  --accent: #f3f6fa;
+  --accent-foreground: #15223b;
+  --destructive: #b91c1c;
+  --border: #d9e0ea;
+  --input: #d9e0ea;
+  --ring: #1d4ed8;
+  /* The highlighter: it marks the student's own words, and nothing else. */
   --marker: #ffe44d;
-  --on-marker: #15223b;
+  --marker-foreground: #15223b;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0f1726;
-    --ink: #e8edf6;
-    --muted: #a3afc4;
-    --line: #2b3850;
-    --panel: #172238;
-    --action: #8fb0ff;
-    --on-action: #0f1726;
+    --background: #0f1726;
+    --foreground: #e8edf6;
+    --card: #172238;
+    --card-foreground: #e8edf6;
+    --popover: #172238;
+    --popover-foreground: #e8edf6;
+    --primary: #8fb0ff;
+    --primary-foreground: #0f1726;
+    --secondary: #172238;
+    --secondary-foreground: #e8edf6;
+    --muted: #172238;
+    --muted-foreground: #a3afc4;
+    --accent: #22304d;
+    --accent-foreground: #e8edf6;
+    --destructive: #dc4c4c;
+    --border: #2b3850;
+    --input: #2b3850;
+    --ring: #8fb0ff;
     --marker: #e8c92e;
   }
 }
 
 @theme inline {
-  --color-page: var(--page);
-  --color-ink: var(--ink);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-panel: var(--panel);
-  --color-action: var(--action);
-  --color-on-action: var(--on-action);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-marker: var(--marker);
-  --color-on-marker: var(--on-marker);
+  --color-marker-foreground: var(--marker-foreground);
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
 }
 
-body {
-  background: var(--page);
-  color: var(--ink);
-}
-
-:focus-visible {
-  outline: 3px solid var(--action);
-  outline-offset: 2px;
-}
-
-mark {
-  background: var(--marker);
-  color: var(--on-marker);
-  border-radius: 2px;
-  padding: 0 0.12em;
-  margin: 0 -0.06em;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  mark {
+    @apply -mx-[0.06em] rounded-[2px] bg-marker px-[0.12em] text-marker-foreground;
+  }
 }

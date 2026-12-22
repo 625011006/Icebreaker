@@ -1,6 +1,23 @@
 "use client";
 
+import { CopyIcon, InfoIcon } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Draft } from "@/lib/api";
 
 type Text = { subject: string; body: string };
@@ -38,9 +55,6 @@ export function DraftEditor(props: { storageKey: string; draft: Draft }) {
   return <Editor key={String(inBrowser)} {...props} inBrowser={inBrowser} />;
 }
 
-const FIELD =
-  "mt-1 block w-full rounded-md border border-line bg-page px-3 py-2 text-base text-ink";
-
 function Editor({
   storageKey,
   draft,
@@ -77,6 +91,12 @@ function Editor({
     save(storageKey, next);
   }
 
+  function undo() {
+    setText(original);
+    setStatus("");
+    save(storageKey, null);
+  }
+
   function goToBlank() {
     const box = bodyRef.current;
     if (!box) return;
@@ -97,13 +117,16 @@ function Editor({
   }
 
   const copyButton = (what: string, value: string) => (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="sm"
       onClick={() => copy(what, value)}
-      className="text-sm font-semibold text-action hover:underline"
+      className="-mr-3 text-primary"
     >
+      <CopyIcon />
       Copy<span className="sr-only"> {what.toLowerCase()}</span>
-    </button>
+    </Button>
   );
 
   return (
@@ -111,89 +134,95 @@ function Editor({
       <h2 id="draft-heading" className="font-display text-2xl font-bold">
         Your draft
       </h2>
-      <p className="mt-1 text-muted">
+      <p className="mt-1 text-muted-foreground">
         Change anything you like. IceBreaker never sends it. When it sounds like
         you, copy it into your own email.
       </p>
 
       {draft.warning && (
-        <p className="mt-4 rounded-md border border-line bg-panel px-4 py-3">
-          {draft.warning}
-        </p>
+        <Alert role="note" className="mt-4">
+          <InfoIcon />
+          <AlertDescription className="text-foreground">
+            {draft.warning}
+          </AlertDescription>
+        </Alert>
       )}
 
       <div className="mt-6 space-y-5">
         <div>
-          <div className="flex justify-between">
+          <div className="flex h-8 items-center justify-between">
             <span className="text-sm font-semibold">To</span>
             {draft.to && copyButton("Address", draft.to)}
           </div>
-          <p className="mt-1 break-words">
+          <p className="break-words">
             {draft.to || "We have no email address for this professor."}
           </p>
         </div>
         <div>
-          <div className="flex justify-between">
-            <label htmlFor="subject" className="text-sm font-semibold">
-              Subject
-            </label>
+          <div className="mb-1 flex h-8 items-center justify-between">
+            <Label htmlFor="subject">Subject</Label>
             {copyButton("Subject", text.subject)}
           </div>
-          <input
+          <Input
             id="subject"
             value={text.subject}
             onChange={(e) => change({ ...text, subject: e.target.value })}
-            className={FIELD}
           />
         </div>
         <div>
-          <label htmlFor="body" className="text-sm font-semibold">
+          <Label htmlFor="body" className="mb-3">
             Email
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="body"
             ref={bodyRef}
             rows={18}
             value={text.body}
             onChange={(e) => change({ ...text, body: e.target.value })}
-            className={`${FIELD} field-sizing-content min-h-80 leading-relaxed`}
+            className="min-h-80 leading-relaxed"
           />
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <button
-          type="button"
-          onClick={() => copy("Email", text.body)}
-          className="h-11 rounded-md bg-action px-5 font-semibold text-on-action"
-        >
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button type="button" onClick={() => copy("Email", text.body)}>
+          <CopyIcon />
           Copy email
-        </button>
+        </Button>
         {blanks.length > 0 && (
-          <button
-            type="button"
-            onClick={goToBlank}
-            className="font-semibold text-action hover:underline"
-          >
+          <Button type="button" variant="outline" onClick={goToBlank}>
             Go to next blank ({blanks.length} left)
-          </button>
+          </Button>
         )}
         {edited && (
-          <button
-            type="button"
-            onClick={() => {
-              if (!window.confirm("Replace your edits with the original draft?"))
-                return;
-              setText(original);
-              setStatus("");
-              save(storageKey, null);
-            }}
-            className="text-muted hover:underline"
-          >
-            Undo all my edits
-          </button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-muted-foreground"
+              >
+                Undo all my edits
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Undo all your edits?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This brings back the original draft. You can’t get your edits
+                  back afterwards.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep my edits</AlertDialogCancel>
+                <AlertDialogAction onClick={undo}>
+                  Undo all my edits
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
-        <span role="status" className="text-muted">
+        <span role="status" className="px-2 text-muted-foreground">
           {status}
         </span>
       </div>
