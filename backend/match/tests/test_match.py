@@ -11,37 +11,49 @@ from pathlib import Path
 
 from ..engine import DATA, Matcher, load_professors, tokenize
 from ..eval import GOLDEN, evaluate
-from ..profile import build_profile
+from ..profile import build_documents
 
 
-def prof(name, confidence="high", **notable):
-    return {"name": name, "email": "x@uci.edu", "department": "Mathematics",
-            "confidence": confidence, "notable": notable or None}
+def paper(title, abstract="", topics=()):
+    return {"title": title, "abstract": abstract, "topics": list(topics)}
 
 
-ADA = prof("Ada One", title="Sparse graphs", topics=["Graph Theory", "Deep Learning"],
-           abstract="We study graphs.")
-BEN = prof("Ben Two", title="Coral reefs", topics=["Marine Ecology"],
-           abstract="Reefs are warming.")
+def prof(name, *papers, confidence="high"):
+    return {"name": name, "email": "", "department": "Mathematics",
+            "confidence": confidence, "papers": list(papers)}
+
+
+GRAPHS = paper("Sparse graphs", "We study trees.", ["Graph Theory", "Deep Learning"])
+KNOTS = paper("Knots", "Braids, but bigger.")
+ADA = prof("Ada One", GRAPHS, KNOTS)
+BEN = prof("Ben Two", paper("Coral reefs", "Reefs warm.", ["Marine Ecology"]))
+
+
+def texts(p):
+    return [text for text, _ in build_documents(p)]
 
 
 class ProfileTest(unittest.TestCase):
-    def test_repeated_fields_do_not_glue_words(self):
-        words = tokenize(build_profile(ADA))
-        self.assertEqual(words.count("learning"), 3)
-        self.assertEqual(words.count("graph"), 3)
-        self.assertEqual(words.count("sparse"), 2)
-        self.assertNotIn("learninggraph", words)
-        self.assertNotIn("graphssparse", words)
+    def test_one_document_per_paper_without_glued_words(self):
+        self.assertEqual(texts(ADA), [
+            "Ada One Mathematics Graph Theory Deep Learning "
+            "Sparse graphs Sparse graphs We study trees.",
+            "Ada One Mathematics Knots Knots Braids, but bigger."])
 
     def test_unconfirmed_identity_hides_paper_text(self):
         for confidence in ("low", "none", "error", None):
-            p = prof("Cy Three", confidence, title="Heart surgery", topics=["Medicine"])
-            self.assertEqual(build_profile(p), "Cy Three Mathematics")
+            p = prof("Cy Three", paper("Heart surgery"), confidence=confidence)
+            self.assertEqual(build_documents(p), [("Cy Three Mathematics", None)])
+
+    def test_older_file_with_only_the_notable_paper(self):
+        p = {"name": "Eve Five", "confidence": "high", "notable": KNOTS}
+        self.assertEqual(texts(p), ["Eve Five Knots Knots Braids, but bigger."])
 
     def test_missing_fields(self):
-        p = prof("Di Four", title=None, topics=[None], abstract="")
-        self.assertEqual(build_profile(p), "Di Four Mathematics")
+        self.assertEqual(texts(prof("Di Four", paper(None, None, [None]))),
+                         ["Di Four Mathematics"])
+        self.assertEqual(build_documents({"name": "Flo Six", "confidence": "medium",
+                                          "notable": None}), [("Flo Six", None)])
 
 
 class MatcherTest(unittest.TestCase):
@@ -49,7 +61,32 @@ class MatcherTest(unittest.TestCase):
         m = Matcher([BEN, ADA]).match("I want deep learning on graphs, deep")
         self.assertEqual([x.name for x in m], ["Ada One"])
         self.assertEqual(m[0].matched_terms, ["deep", "learning", "graphs"])
+        self.assertEqual(m[0].matched_papers, [GRAPHS])
         self.assertIs(m[0].professor, ADA)
+
+    def test_every_paper_counts(self):
+        m = Matcher([BEN, ADA]).match("braids")
+        self.assertEqual([(x.name, x.matched_papers) for x in m], [("Ada One", [KNOTS])])
+
+    def test_more_fitting_papers_rank_higher_up_to_the_limit(self):
+        def with_knots(name, n):
+            return prof(name, *[paper("Knots")] * n, *[paper("Coral")] * (9 - n))
+        one, five, nine = (with_knots(f"P{n} X", n) for n in (1, 5, 9))
+        m = Matcher([one, five, nine]).match("knots")
+        self.assertEqual(m[-1].name, "P1 X")
+        self.assertAlmostEqual(m[0].score, m[1].score)
+        self.assertEqual(len(m[0].matched_papers), Matcher.BEST_PAPERS)
+
+    def test_name_search_without_papers(self):
+        m = Matcher([ADA, prof("Cy Three", confidence="none")]).match("three")
+        self.assertEqual([(x.name, x.matched_papers) for x in m], [("Cy Three", [])])
+
+    def test_filler_words_do_not_match(self):
+        self.assertEqual(Matcher([ADA]).match("but we"), [])
+
+    def test_plurals(self):
+        self.assertEqual(tokenize("neutrinos galaxies physics glass analysis"),
+                         ["neutrino", "galaxy", "physics", "glass", "analysis"])
 
     def test_no_match_and_empty_inputs(self):
         self.assertEqual(Matcher([ADA]).match("volcanoes"), [])

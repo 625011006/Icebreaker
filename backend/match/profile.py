@@ -1,4 +1,4 @@
-"""Turn one professor row into the text that gets indexed."""
+"""Turn one professor row into the texts that get indexed."""
 
 from __future__ import annotations
 
@@ -6,26 +6,28 @@ from __future__ import annotations
 # stranger's paper, so its paper text must never be indexed.
 TRUSTED = {"high", "medium"}
 
-TOPIC_WEIGHT = 3
 TITLE_WEIGHT = 2
 
 
-def build_profile(prof: dict) -> str:
-    """One weighted text document per professor.
+def build_documents(prof: dict) -> list[tuple[str, dict | None]]:
+    """(text, paper) for each of the professor's papers.
 
-    Topics and paper title are the highest-signal fields, so they are repeated.
-    Repetition happens on lists, not strings: "deep learning" * 2 would give
-    "deep learningdeep learning" and invent the word "learningdeep".
+    Each document also carries the name and department. A professor without
+    trusted papers gets one document with just those, and None for the paper.
     """
-    parts = [prof.get("name"), prof.get("department")]
+    papers = []
     if prof.get("confidence") in TRUSTED:
-        notable = prof.get("notable") or {}
-        summary = prof.get("summary") or {}
-        parts += (notable.get("topics") or []) * TOPIC_WEIGHT
-        parts += [notable.get("title")] * TITLE_WEIGHT
-        parts += [
-            summary.get("research_summary"),
-            summary.get("notable_finding"),
-            notable.get("abstract"),
-        ]
+        # Files made before `papers` existed only have the notable one.
+        papers = prof.get("papers") or [prof.get("notable")]
+    return [(_text(prof, paper), paper) for paper in papers or [None]]
+
+
+def _text(prof: dict, paper: dict | None) -> str:
+    paper = paper or {}
+    # Titles say most per word, so they are repeated. Repeat list items, not
+    # strings: "deep learning" * 2 would invent the word "learningdeep".
+    parts = [prof.get("name"), prof.get("department"),
+             *(paper.get("topics") or []),
+             *[paper.get("title")] * TITLE_WEIGHT,
+             paper.get("abstract")]
     return " ".join(p for p in parts if p)
