@@ -120,8 +120,14 @@ export function toggleInAccount(professor: SavedProfessor) {
   });
 }
 
+const sameDraft = (a: SavedDraft | null = null, b: SavedDraft | null = null) =>
+  a?.subject === b?.subject &&
+  a?.body === b?.body &&
+  a?.original?.subject === b?.original?.subject &&
+  a?.original?.body === b?.original?.body;
+
 export function saveDraftToAccount(key: string, draft: SavedDraft | null) {
-  if (account.status !== "ready") return;
+  if (account.status !== "ready" || sameDraft(account.drafts.get(key), draft)) return;
   const drafts = new Map(account.drafts);
   if (draft) drafts.set(key, draft);
   else drafts.delete(key);

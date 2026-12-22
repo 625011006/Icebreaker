@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from backend.draft.email_draft import clean, draft_email  # noqa: E402
+from backend.draft.email_draft import clean, random_drafts  # noqa: E402
 from backend.match.engine import load_matcher  # noqa: E402
 
 
@@ -37,7 +37,7 @@ def main() -> None:
 
     print(f"\nProfessors matching {interest!r}\n" + "=" * 64)
     for i, match in enumerate(matches, 1):
-        draft = draft_email(match, interest)
+        [draft] = random_drafts(match, interest, 1)
         print(f"\n[{i}] {match.name}, {match.department}")
         print(f"    matched on: {', '.join(match.matched_terms)}")
         if draft.paper:

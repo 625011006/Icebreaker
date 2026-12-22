@@ -36,7 +36,8 @@ export type Draft = {
   to: string;
   subject: string;
   body: string;
-  blanks: string[];
+  /** The same email in other formats, for "Try another format". */
+  others: { subject: string; body: string }[];
   warning: string;
   paper: (Paper & { abstract: string }) | null;
 };

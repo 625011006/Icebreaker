@@ -25,7 +25,7 @@ Working today:
 - Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for 325 of the 328 professors with a usable paper (26 are flagged as too thin to ask about). The AI declined the other 3 (Sheryl Tsai, Grant MacGregor, Thomas Edward Lane); their drafts work without one. Generated on your machine, not committed.
-- A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email, and star professors to save them for later. It never sends anything.
+- A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email in one of 112 formats, picked at random, and star professors to save them for later. It never sends anything.
 - Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors and drafts follow the student, and you can see sign-ups and daily use.
 
 Not built yet:
@@ -75,6 +75,7 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Sonnet.
 - `backend/match/` - the matching engine: ranks professors for a research interest.
 - `backend/draft/email_draft.py` - writes the email around the paper that matched. No AI needed; it uses the AI-written question when there is one for that same paper.
+- `backend/draft/formats.txt` - the 112 email formats. Plain text: add or change one by following the notes at the top. No AI needed, so drafts are free however many students use the site.
 - `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
 - `backend/api/server.py` - answers the website's questions using the matching engine and the email drafts.
 - `frontend/` - the student-facing website.
@@ -148,10 +149,13 @@ Run the website (needs Node.js from https://nodejs.org):
 
 ## Costs
 
-Today: $0. OpenAlex, the UCI data, GitHub, and running the scripts are all free.
+Using the website costs $0 in AI, however many students use it. Matching and email drafts are ordinary code, and a test (`backend/summarize/tests/test_summaries.py`) fails if any other file starts to use a paid AI.
 
-The only future cost is the AI summaries (the Anthropic API).
+The only thing that spends money is `backend/summarize/generate_summaries.py`, which you run yourself.
 It is small: under about $1 to summarize all 182 Physical Sciences faculty, and roughly $15-20 one time for all of UCI, because we run it once and cache.
+It stops before it could spend more than $5 in a calendar month. Add `--max-dollars 10` to raise that for one run.
+The limit only covers this script on one computer. As a second safety net, keep auto-reload off under Billing in the Claude Console, so that you can never spend more than the credits you bought.
+OpenAlex has a free daily allowance and only charges if you buy extra usage.
 Hosting (free tier) and email (students send via `mailto:` from their own account) stay free.
 
 ## Roadmap (what turns this into the product)

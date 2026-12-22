@@ -21,12 +21,19 @@ Why Sonnet and not Haiku: in a trial on 8 professors, Haiku 4.5 still turned
 "suggests" into "because" with the rules below, and Sonnet 5.6 did not. A student
 would repeat such a mistake to the professor who wrote the paper.
 
-Cost: about $0.003 per professor. The requests go out as one Message Batch, which is
+Cost: about $0.003 per professor. The requests go out as Message Batches, which are
 half price but not instant: usually minutes, at most 24 hours. Re-running skips
 professors already summarized from the same abstract, so they are not billed twice.
 
+Spending limit: this script stops before it could spend more than $5 in a calendar
+month, over all runs on this computer. Before each batch it works out the most that
+batch could cost, and sends only as many professors as still fit. The real cost, which
+is far lower, replaces that figure when the batch is done. Costs are noted in
+data/ai_spending.json. This is the only file in the project that calls a paid AI.
+
     python3 backend/summarize/generate_summaries.py              # everyone missing
     python3 backend/summarize/generate_summaries.py 5            # at most 5
+    python3 backend/summarize/generate_summaries.py --max-dollars 10   # raise the limit
     python3 backend/summarize/generate_summaries.py --batch ID   # collect a batch
                                                                  # after an interruption
 
@@ -42,17 +49,23 @@ import os
 import re
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 import anthropic
 
 MODEL = "claude-sonnet-5-6"
 MAX_TOKENS = 4000  # includes the model's thinking
+# Dollars per token in a batch, which is half of the normal $2 and $10 per million.
+# Change these together with MODEL: https://claude.com/pricing#api
+INPUT_PRICE, OUTPUT_PRICE = 1 / 1_000_000, 5 / 1_000_000
+MAX_DOLLARS = 5.0  # per calendar month
 POLL_SECONDS = 15
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 IN = DATA / "professors_enriched.json"
 OUT = DATA / "professors_summarized.json"
+SPENDING = DATA / "ai_spending.json"
 
 SYSTEM = """\
 You write concise, accurate research summaries for UCI undergraduates who want to
@@ -159,6 +172,67 @@ def previous_summaries() -> dict[tuple, dict]:
     return {source(r): r["summary"] for r in json.loads(OUT.read_text()) if r.get("summary")}
 
 
+def most_it_can_cost(prof: dict) -> float:
+    """An upper limit in dollars for one request. A token is at least one byte."""
+    size = len(json.dumps(request_params(prof), ensure_ascii=False).encode())
+    return size * INPUT_PRICE + MAX_TOKENS * OUTPUT_PRICE
+
+
+def read_spending() -> dict[str, dict]:
+    """What each batch cost: {batch id: {"month": "2026-12", "dollars": 0.12}}.
+
+    A damaged file stops the script. Starting again from zero would lift the limit.
+    """
+    return json.loads(SPENDING.read_text()) if SPENDING.exists() else {}
+
+
+def note_spending(batch_id: str, dollars: float | None) -> None:
+    """Record what a batch cost, or forget it if `dollars` is None."""
+    spending = read_spending()
+    month = spending.pop(batch_id, {}).get("month", f"{date.today():%Y-%m}")
+    if dollars is not None:
+        spending[batch_id] = {"month": month, "dollars": round(dollars, 6)}
+    SPENDING.write_text(json.dumps(spending, indent=2))
+
+
+def spent_this_month() -> float:
+    month = f"{date.today():%Y-%m}"
+    return sum(b["dollars"] for b in read_spending().values() if b["month"] == month)
+
+
+def affordable(todo: list[tuple[str, dict]], dollars: float) -> list[tuple[str, dict]]:
+    """As many from the front of the list as `dollars` covers at their highest cost."""
+    chosen = []
+    for item in todo:
+        dollars -= most_it_can_cost(item[1])
+        if dollars < 0:
+            break
+        chosen.append(item)
+    return chosen
+
+
+def send(client: anthropic.Anthropic, todo: list[tuple[str, dict]]) -> str:
+    """Send a batch. Its highest cost counts as spent until the real cost is known."""
+    highest = sum(most_it_can_cost(p) for _, p in todo)
+    # Noted before sending: if the connection drops, the batch may still have started.
+    note_spending("sending", highest)
+    try:
+        # No automatic retry, which could start the same batch twice.
+        batch_id = client.with_options(max_retries=0).messages.batches.create(
+            requests=[{"custom_id": i, "params": request_params(p)} for i, p in todo]).id
+    except anthropic.APIConnectionError:
+        note_spending("sending", None)
+        note_spending(f"unknown, sent at {time.time():.0f}", highest)
+        raise
+    except Exception:  # refused, so nothing was started
+        note_spending("sending", None)
+        raise
+    note_spending(batch_id, highest)
+    note_spending("sending", None)
+    print(f"Sent {len(todo)} professors as batch {batch_id}", file=sys.stderr)
+    return batch_id
+
+
 def collect(client: anthropic.Anthropic, batch_id: str, by_id: dict[str, dict]) -> None:
     """Wait for the batch, then attach each summary to its professor."""
     while client.messages.batches.retrieve(batch_id).processing_status != "ended":
@@ -179,13 +253,18 @@ def collect(client: anthropic.Anthropic, batch_id: str, by_id: dict[str, dict]) 
         summary["_source_paper"] = prof["notable"]["title"]  # provenance
         summary["_source_doi"] = prof["notable"].get("doi")
         prof["summary"] = summary
-    print(f"This batch used {tokens_in} input and {tokens_out} output tokens.", file=sys.stderr)
+    dollars = tokens_in * INPUT_PRICE + tokens_out * OUTPUT_PRICE
+    note_spending(batch_id, dollars)
+    print(f"This batch used {tokens_in} input and {tokens_out} output tokens: "
+          f"${dollars:.2f}.", file=sys.stderr)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Summarize each professor's notable paper.")
     parser.add_argument("limit", nargs="?", type=int, help="summarize at most this many")
     parser.add_argument("--batch", metavar="ID", help="collect a batch sent earlier")
+    parser.add_argument("--max-dollars", type=float, default=MAX_DOLLARS, metavar="N",
+                        help="the most to spend in a calendar month (default: %(default)s)")
     args = parser.parse_args()
 
     client = anthropic.Anthropic(api_key=load_api_key())
@@ -199,18 +278,30 @@ def main() -> None:
         OUT.write_text(json.dumps(profs, indent=2))
     by_id = {custom_id(p): p for p in profs if can_summarize(p)}
 
-    batch_id = args.batch
-    if not batch_id:
+    def finish(batch_id: str) -> None:
+        collect(client, batch_id, by_id)
+        OUT.write_text(json.dumps(profs, indent=2))
+
+    if args.batch:
+        finish(args.batch)
+    else:
         todo = [(i, p) for i, p in by_id.items() if not p["summary"]][:args.limit]
         if not todo:
             print("Everyone is already summarized.", file=sys.stderr)
             return
-        batch_id = client.messages.batches.create(
-            requests=[{"custom_id": i, "params": request_params(p)} for i, p in todo]).id
-        print(f"Sent {len(todo)} professors as batch {batch_id}", file=sys.stderr)
-    collect(client, batch_id, by_id)
+        # Several batches, because each one turns out cheaper than its highest cost and
+        # that leaves room for more.
+        while todo:
+            now = affordable(todo, args.max_dollars - spent_this_month())
+            if not now:
+                print(f"Stopped at the spending limit: ${spent_this_month():.2f} of "
+                      f"${args.max_dollars:.2f} is used this month, and {len(todo)} "
+                      "professors are left. To raise it, add --max-dollars and a number.",
+                      file=sys.stderr)
+                break
+            finish(send(client, now))
+            todo = todo[len(now):]
 
-    OUT.write_text(json.dumps(profs, indent=2))
     have = sum(1 for p in profs if p["summary"])
     flagged = sum(1 for p in profs if (p["summary"] or {}).get("groundable") is False)
     print(f"Wrote {OUT} - {have} summaries ({flagged} flagged not-groundable)", file=sys.stderr)

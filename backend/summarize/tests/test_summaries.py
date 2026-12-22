@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,8 +31,11 @@ class RefreshTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.enriched = Path(folder.name) / "enriched.json"
         self.out = Path(folder.name) / "summarized.json"
+        self.spending = Path(folder.name) / "spending.json"
         self.client = mock.Mock()
-        for patch in (mock.patch.multiple(gen, IN=self.enriched, OUT=self.out),
+        self.client.with_options.return_value = self.client
+        for patch in (mock.patch.multiple(gen, IN=self.enriched, OUT=self.out,
+                                          SPENDING=self.spending),
                       mock.patch.object(gen.anthropic, "Anthropic", return_value=self.client),
                       mock.patch.object(gen.sys, "argv", ["generate_summaries.py"])):
             patch.start()
@@ -68,6 +72,92 @@ class RefreshTest(unittest.TestCase):
         self.client.messages.batches.create.side_effect = RuntimeError("offline")
         with self.assertRaises(RuntimeError):  # it got as far as sending a batch
             self.run_main()
+
+    def use_batches(self, output_tokens):
+        """Batches that finish at once. Every request uses this many output tokens."""
+        sent = []
+
+        def create(requests):
+            sent.append([r["custom_id"] for r in requests])
+            return mock.Mock(id=f"batch{len(sent)}")
+
+        def results(batch_id):
+            text = mock.Mock(type="text", text=json.dumps({"groundable": True}))
+            message = mock.Mock(stop_reason="end_turn", content=[text],
+                                usage=mock.Mock(input_tokens=0, output_tokens=output_tokens))
+            return [mock.Mock(custom_id=i, result=mock.Mock(type="succeeded", message=message))
+                    for i in sent[int(batch_id[5:]) - 1]]
+
+        batches = self.client.messages.batches
+        batches.create.side_effect = create
+        batches.results.side_effect = results
+        batches.retrieve.return_value = mock.Mock(processing_status="ended")
+        return sent
+
+    def write_professors(self, count):
+        self.enriched.write_text(json.dumps(
+            [prof(email=f"p{n}@uci.edu") for n in range(count)]))
+
+    def test_never_spends_more_than_the_limit(self):
+        self.write_professors(500)
+        sent = self.use_batches(output_tokens=gen.MAX_TOKENS)  # the worst case, $0.02 each
+        self.run_main()
+        spent = sum(b["dollars"] for b in json.loads(self.spending.read_text()).values())
+        self.assertLessEqual(spent, gen.MAX_DOLLARS)
+        self.assertGreater(spent, gen.MAX_DOLLARS * 0.9)
+        before = len(sent)
+        self.run_main()  # the limit is for the month, not for each run
+        self.assertEqual(len(sent), before)
+
+    def test_cheap_batches_leave_room_for_everyone(self):
+        self.write_professors(500)
+        sent = self.use_batches(output_tokens=300)
+        self.run_main()
+        self.assertGreater(len(sent), 1)
+        self.assertEqual(sum(map(len, sent)), 500)
+
+    def test_last_months_costs_do_not_count(self):
+        self.write_professors(1)
+        self.spending.write_text(json.dumps({"old": {"month": "2020-01", "dollars": 99}}))
+        sent = self.use_batches(output_tokens=300)
+        self.run_main()
+        self.assertEqual(len(sent), 1)
+
+    def test_a_batch_that_may_have_started_counts_in_full(self):
+        self.write_professors(1)
+        create = self.client.messages.batches.create
+        create.side_effect = RuntimeError("refused")
+        with self.assertRaises(RuntimeError):
+            self.run_main()
+        self.assertEqual(json.loads(self.spending.read_text()), {})
+        create.side_effect = gen.anthropic.APIConnectionError(request=mock.Mock())
+        with self.assertRaises(gen.anthropic.APIConnectionError):
+            self.run_main()
+        [entry] = json.loads(self.spending.read_text()).values()
+        self.assertGreater(entry["dollars"], 0.02)
+
+
+class FreeWebsiteTest(unittest.TestCase):
+    """The website must stay free to run, however many students use it."""
+
+    ROOT = Path(__file__).resolve().parents[3]
+    PAID = r"anthropic|openai|generative-?ai|@ai-sdk|mistral|cohere|openrouter"
+
+    def test_only_the_summary_script_mentions_a_paid_ai(self):
+        files = [*self.ROOT.glob("*.py"), *(self.ROOT / "backend").rglob("*.py"),
+                 *(self.ROOT / "frontend" / "src").rglob("*.ts*"),
+                 self.ROOT / "frontend" / "package.json"]
+        found = {f.relative_to(self.ROOT).as_posix() for f in files
+                 if re.search(self.PAID, f.read_text(encoding="utf-8"), re.IGNORECASE)}
+        found -= {"backend/summarize/tests/test_summaries.py"}
+        self.assertEqual(found, {"backend/summarize/generate_summaries.py"},
+                         "A new file mentions a paid AI. Give it a spending limit first.")
+
+    def test_only_the_summary_folder_uses_the_summary_script(self):
+        for f in [*self.ROOT.glob("*.py"), *(self.ROOT / "backend").rglob("*.py")]:
+            if f.parent.name != "tests":
+                self.assertNotRegex(f.read_text(encoding="utf-8"),
+                                    r"import generate_summaries|from backend\.summarize")
 
 
 if __name__ == "__main__":

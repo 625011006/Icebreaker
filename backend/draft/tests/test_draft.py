@@ -83,7 +83,7 @@ class DraftTest(unittest.TestCase):
 
     def test_authorship_wording(self):
         self.assertIn("In it, you find that", draft(paper(FOUND, author_count=1)).body)
-        self.assertIn('a paper you co-wrote, "Glaciers"',
+        self.assertIn('your co-authored paper "Glaciers"',
                       draft(paper(FOUND, led_by_professor=False)).body)
 
     def test_other_sentences_are_quoted_exactly(self):
