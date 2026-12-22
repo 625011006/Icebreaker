@@ -19,6 +19,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+from ...enrich.names import tokens
 from .adapters import ADAPTERS
 from .fetch import FetchError, clear_cache
 from .models import CSV_COLUMNS, Professor
@@ -39,6 +40,8 @@ SAME_PERSON = {
     # James S. Nowick (Chemistry; Molecular Biology and Biochemistry). The Physical
     # Sciences site gives an address that does not fit his name.
     "rdnewman@uci.edu": "jsnowick@uci.edu",
+    # Donald N. Forthal (Molecular Biology and Biochemistry; Medicine).
+    "d.forthal@uci.edu": "dnfortha@uci.edu",
 }
 
 
@@ -109,6 +112,27 @@ def dedupe(profs: list[Professor]) -> list[Professor]:
     return out
 
 
+def same_name(profs: list[Professor]) -> list[list[Professor]]:
+    """People listed twice under different addresses. Usually one person in two
+    schools, which paper matching would reject; add those to SAME_PERSON."""
+    by_name: dict[tuple, list[Professor]] = {}
+    for prof in profs:
+        parts = tokens(prof.name)
+        if parts:
+            by_name.setdefault((parts[0], parts[-1]), []).append(prof)
+    return [group for group in by_name.values() if len(group) > 1]
+
+
+def shared_email(profs: list[Professor]) -> list[list[Professor]]:
+    """Different surnames on one address. dedupe() would keep only the first, so a
+    shared or wrong address would silently remove someone."""
+    by_email: dict[str, list[Professor]] = {}
+    for prof in profs:
+        by_email.setdefault(prof.email.strip().lower(), []).append(prof)
+    return [group for group in by_email.values()
+            if len({tokens(p.name)[-1] for p in group if tokens(p.name)}) > 1]
+
+
 def report(stats: dict, profs: list[Professor]) -> None:
     print("\n" + "=" * 72)
     print("ROSTER COVERAGE")
@@ -139,6 +163,9 @@ def report(stats: dict, profs: list[Professor]) -> None:
     if missing_dept:
         print(f"  {missing_dept} row(s) missing department — these will be "
               f"ambiguous in the OpenAlex join for common surnames.")
+    for group in same_name(profs):
+        print("  SAME NAME, different email: "
+              + "; ".join(f"{p.name} <{p.email}> ({p.department})" for p in group))
 
 
 def write_csv(profs: list[Professor], path: Path) -> None:
@@ -174,12 +201,16 @@ def main() -> None:
 
     profs, stats = run_adapters(names, use_cache=not args.no_cache)
     before = len(profs)
+    shared = shared_email(profs)
     profs = dedupe(profs)
     if before != len(profs):
         print(f"\nDeduped {before - len(profs)} row(s) sharing an email "
               f"(joint appointments).", file=sys.stderr)
 
     report(stats, profs)
+    for group in shared:
+        print("  SHARED EMAIL, only the first is kept: "
+              + "; ".join(f"{p.name} <{p.email}> ({p.department})" for p in group))
 
     if args.dry_run:
         print("\n--dry-run: nothing written.")

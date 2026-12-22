@@ -61,5 +61,6 @@ To make students sign in and see who uses the site, follow
 
 Physical Sciences (Math, Physics, Chemistry, Earth System Science) and Biological
 Sciences are covered end to end, and a first version of the website runs on your own
-computer. Other UCI schools are next. See the project guide for details and the
+computer. The other 13 UCI schools are in the professor list, but still need the
+research and summary steps. See the project guide for details and the
 current roadmap.

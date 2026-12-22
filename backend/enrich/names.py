@@ -36,6 +36,7 @@ ROSTER_ALIASES = {
     # As plain "Grace Lee" this found a different Grace Lee at UCI.
     "Grace Lee": "Yuh Chwen G. Lee",
     "Houlin Xin": "Huolin Xin",
+    "James P. Dourish": "Paul Dourish",
     "Liz Chrastil": "Elizabeth R. Chrastil",
     "Nick Baker": "Nicholas E. Baker",
     "Paata Ivanisvilli": "Paata Ivanisvili",

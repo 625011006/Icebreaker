@@ -29,10 +29,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-# Politeness identifier sent to public APIs so admins can contact us instead
-# of silently blocking. Point this at whoever is running the pipeline.
-CONTACT = "matthyl7@uci.edu"
-USER_AGENT = f"IceBreaker-UCI-student-project/0.1 (+mailto:{CONTACT})"
+# How we introduce ourselves to a site. Generic on purpose: no person's name or
+# address goes to the sites we read.
+USER_AGENT = "student-project-faculty-reader/0.1 (low request rate)"
 
 CACHE_DIR = Path(__file__).resolve().parents[3] / ".cache" / "roster"
 DEFAULT_TIMEOUT = 30
@@ -44,6 +43,10 @@ _last_request_at: dict[str, float] = {}
 class FetchError(RuntimeError):
     """Raised when a URL could not be retrieved. Adapters let this propagate;
     the runner catches per-adapter so one dead portal doesn't kill the run."""
+
+
+class PortalRefused(FetchError):
+    """The site said no (403, 429 or a block page), so stop asking it."""
 
 
 def _cache_path(url: str) -> Path:
@@ -96,7 +99,7 @@ def fetch_text(
     # A portal that is rate-limiting or blocking us is a signal to respect,
     # not an error to retry through. Surface it loudly.
     if status in {"403", "429"}:
-        raise FetchError(
+        raise PortalRefused(
             f"{url} returned HTTP {status} — the portal is refusing automated "
             f"requests. Slow down, or contact the department for a roster."
         )
@@ -107,7 +110,7 @@ def fetch_text(
 
     # Some portals return a 200 page whose body is an interstitial block page.
     if "access restricted" in body[:2000].lower():
-        raise FetchError(
+        raise PortalRefused(
             f"{url} returned an 'Access Restricted' interstitial despite HTTP "
             f"{status}. Treat this portal as bot-restricted."
         )
