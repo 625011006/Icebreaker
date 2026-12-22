@@ -127,14 +127,14 @@ class Resolve(unittest.TestCase):
             r = oe.resolve(self.PROF)
         self.assertEqual((r["confidence"], r["notable"]["title"]), ("high", "Led"))
 
-    def test_keeps_top_papers_and_all_topics(self):
+    def test_keeps_every_paper_and_topic(self):
         papers = [work(f"Paper {i}", cites=i) for i in range(7)] + [work("PAPER 6", cites=1)]
         for i, p in enumerate(papers):
             p["topics"] = [{"display_name": "Common"}, {"display_name": f"Topic {i}"}]
         with mock.patch.object(oe, "openalex", side_effect=[[work()], papers]):
             r = oe.resolve(self.PROF)
         self.assertEqual([p["title"] for p in r["papers"]],
-                         ["Paper 6", "Paper 5", "Paper 4", "Paper 3", "Paper 2"])
+                         [f"Paper {i}" for i in range(6, -1, -1)])
         self.assertEqual(r["notable"], r["papers"][0])
         self.assertEqual(r["research_topics"][0], "Common")
         self.assertEqual(len(r["research_topics"]), 8)

@@ -1,4 +1,4 @@
-"""Turn one professor row into the text that gets indexed."""
+"""Turn one professor row into the texts that get indexed."""
 
 from __future__ import annotations
 
@@ -9,21 +9,25 @@ TRUSTED = {"high", "medium"}
 TITLE_WEIGHT = 2
 
 
-def build_profile(prof: dict) -> str:
-    """One weighted text document per professor.
+def build_documents(prof: dict) -> list[tuple[str, dict | None]]:
+    """(text, paper) for each of the professor's papers.
 
-    Every paper in the row counts the same, so the index deepens by itself if the
-    enrichment step keeps more of them. Titles say most per word, so they are
-    repeated. Repetition happens on lists, not strings: "deep learning" * 2 would give
-    "deep learningdeep learning" and invent the word "learningdeep".
+    Each document also carries the name and department. A professor without
+    trusted papers gets one document with just those, and None for the paper.
     """
-    parts = [prof.get("name"), prof.get("department")]
+    papers = []
     if prof.get("confidence") in TRUSTED:
-        summary = prof.get("summary") or {}
-        parts += prof.get("research_topics") or []
         # Files made before `papers` existed only have the notable one.
-        for paper in prof.get("papers") or [prof.get("notable") or {}]:
-            parts += [paper.get("title")] * TITLE_WEIGHT
-            parts.append(paper.get("abstract"))
-        parts += [summary.get("research_summary"), summary.get("notable_finding")]
+        papers = prof.get("papers") or [prof.get("notable")]
+    return [(_text(prof, paper), paper) for paper in papers or [None]]
+
+
+def _text(prof: dict, paper: dict | None) -> str:
+    paper = paper or {}
+    # Titles say most per word, so they are repeated. Repeat list items, not
+    # strings: "deep learning" * 2 would invent the word "learningdeep".
+    parts = [prof.get("name"), prof.get("department"),
+             *(paper.get("topics") or []),
+             *[paper.get("title")] * TITLE_WEIGHT,
+             paper.get("abstract")]
     return " ".join(p for p in parts if p)

@@ -55,10 +55,11 @@ def main(k: int = 5) -> None:
               "not research.\nThis does not measure how good the engine is.")
 
     rng = random.Random(0)
+    matcher = Matcher(profs)
     runs = []
     for _ in range(SHUFFLES):
-        rng.shuffle(profs)
-        runs.append(evaluate(Matcher(profs), golden, k))
+        rng.shuffle(matcher.docs)  # changes the order of ties only
+        runs.append(evaluate(matcher, golden, k))
 
     print(f"\n{'hit rate':>8}  {'returned':>8}  query")
     for i, g in enumerate(golden):

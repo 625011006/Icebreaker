@@ -25,9 +25,9 @@ OpenAlex profiles can still mix in papers by namesakes, so a paper is used only
 if it can be tied to the UCI person: a UCI byline, their verified ORCID, or a
 coauthor shared with such a paper. Those are ranked by how well they suit an
 email: recent, cited, with a usable abstract, and led by the professor where
-possible. The best is `notable`, the top few are `papers` (notable first), and
-`research_topics` counts topics over all of them, most frequent first. The
-matching engine reads `papers` and `research_topics`.
+possible. All of them are kept in `papers`, best first, for the matching engine;
+the best is also `notable`. `research_topics` lists their topics, most frequent
+first.
 
 confidence:
   high      - accepted author with a usable paper
@@ -63,7 +63,6 @@ API = "https://api.openalex.org"
 RECENT_SINCE = date.today().year - 7
 MAX_AUTHORS = 25         # above this, one person's role in a paper is unclear
 MIN_ABSTRACT_WORDS = 40
-MAX_PAPERS = 5           # kept per professor for matching
 MIN_FIELD_SHARE = 0.5
 MIN_WORKS_IF_NEIGHBOURING = 5
 AMBIGUOUS = "two different people at UCI fit this name"
@@ -369,9 +368,9 @@ def paper_record(work: dict, authorship: dict) -> dict:
 
 
 def pick_papers(author: dict, person, expected) -> tuple[list[dict], list[str]]:
-    """(best papers, topics of all usable papers), best and most frequent first.
+    """(usable papers, their topics), best and most frequent first.
 
-    Papers led by the professor come first, then the most cited. Recent papers
+    OpenAlex is asked for the 100 most cited, so that is the most returned. Papers led by the professor come first, then the most cited. Recent papers
     are preferred: older ones are used only if there is no recent one."""
     author_id = author["id"]
     base = f"author.id:{_short_id(author_id)},has_abstract:true"
@@ -392,7 +391,7 @@ def pick_papers(author: dict, person, expected) -> tuple[list[dict], list[str]]:
             best = [wa for wa in usable if unique[wa[0]["title"].lower()] == wa]
             topics = Counter(t["display_name"] for w, _ in best
                              for t in w.get("topics") or [] if t.get("display_name"))
-            return ([paper_record(*wa) for wa in best[:MAX_PAPERS]],
+            return ([paper_record(*wa) for wa in best],
                     [t for t, _ in topics.most_common()])
     return [], []
 

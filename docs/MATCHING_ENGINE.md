@@ -253,7 +253,15 @@ Re-run the eval. Keep the hybrid only if the number moves.
 
 This is a pipeline change, not a matcher change, but it will move the eval more than any algorithm swap: today each professor is represented by **one** paper's title + ≤3 topics + ≤900-char abstract. A professor with 200 papers gets matched on one. The enrichment step already fetches each resolved author's top-25 works and author-level topics — persist the top 5 titles and the full author topic list into the enriched JSON, and the profile document gets 5× richer for zero extra API calls. Do this after the baseline exists so the eval can prove the gain.
 
-**Status (Dec 2026): done with five papers, and it was not enough.** The enriched JSON now has `papers` (top five, with abstracts) and `research_topics`, and the engine indexes both. On the 21 golden queries, Recall@5 went from 0.67 to 0.62 and coverage (the share of expected professors found) from 0.34 to 0.49. A trial on every usable paper already downloaded (about 4,600), scoring each paper separately and summing each professor's best five, reached Recall@5 0.86 and coverage 0.63. That is the next step to try before embeddings.
+**Status (Dec 2026): done, with every usable paper.** The enriched JSON has `papers`: usable papers from the author's 100 most cited of the last seven years, or older ones if there are none. The engine differs from the Step 2 sample: it scores each paper separately and sums each professor's best five. On the 21 golden queries with 182 professors:
+
+| Indexed | Recall@5 | Coverage@5 (share of expected professors found) |
+|---|---|---|
+| One paper | 0.67 | 0.34 |
+| Top five papers, one document per professor | 0.62 | 0.49 |
+| All papers, best five summed | 0.86 | 0.63 |
+
+That clears the 0.8 bar without embeddings. The remaining misses are "nonlinear PDE image denoising", "chemistry but with coding" and "making new antibiotics". Get queries from real students before tuning further, because 21 is few enough to overfit.
 
 ## Pitfalls (learned from this repo, not generic)
 
