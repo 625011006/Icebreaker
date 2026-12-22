@@ -12,6 +12,7 @@ from pathlib import Path
 from ..engine import DATA, Matcher, load_professors, tokenize
 from ..eval import GOLDEN, evaluate
 from ..profile import build_documents
+from ..related import load_related, related_words
 
 
 def paper(title, abstract="", topics=()):
@@ -115,6 +116,32 @@ class MatcherTest(unittest.TestCase):
         self.assertEqual(Matcher([ADA]).match("volcanoes"), [])
         self.assertEqual(Matcher([ADA]).match("the"), [])
         self.assertEqual(Matcher([]).match("graphs"), [])
+
+    def test_other_forms_of_a_word_count_for_less(self):
+        melt, melting, reefs = (prof(f"{n} X", paper(t)) for n, t in (
+            ("Ann", "Ice melt"), ("Bob", "Ice melting"), ("Cat", "Coral")))
+        m = Matcher([reefs, melting, melt], {"melt": "melting:82 thaw:80"}).match("melt")
+        self.assertEqual([(x.name, x.matched_terms) for x in m],
+                         [("Ann X", ["melt"]), ("Bob X", ["melting"])])
+
+    def test_close_meanings_stand_in_only_for_words_no_paper_has(self):
+        table = {"germs": "bacteria:76", "coral": "bacteria:76"}
+        germs = prof("Ann X", paper("Gut bacteria"))
+        m = Matcher([BEN, germs], table)
+        self.assertEqual([(x.name, x.matched_terms) for x in m.match("germs")],
+                         [("Ann X", ["bacteria"])])
+        self.assertEqual([x.name for x in m.match("coral")], ["Ben Two"])
+
+    def test_names_have_no_related_words(self):
+        wood = prof("Marcelo Wood", paper("Memory"))
+        m = Matcher([wood, ADA], {"trees": "wood:90", "ada": "graphs:90"})
+        self.assertEqual([x.name for x in m.match("trees")], ["Ada One"])
+        self.assertEqual(m.match("ada")[0].matched_terms, ["ada"])
+
+    def test_related_word_file(self):
+        near = dict(related_words(load_related(), "melt"))
+        self.assertGreater(near["melting"], 0.75)
+        self.assertEqual(related_words(load_related(), "qqqq"), [])
 
     def test_k_limits_results(self):
         self.assertEqual(len(Matcher([ADA, BEN]).match("mathematics", k=1)), 1)

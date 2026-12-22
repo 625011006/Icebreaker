@@ -13,6 +13,7 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
+from os.path import commonprefix
 from pathlib import Path
 
 from .profile import build_documents
@@ -54,6 +55,32 @@ def tokenize(text: str) -> list[str]:
     return [singular(w) for w in words(text)]
 
 
+def same_word(a: str, b: str) -> bool:
+    """Whether two related words are forms of one: melt and melting, math and
+    mathematics. Being related matters: "form" and "former" pass here too."""
+    shared = len(commonprefix([a, b]))
+    return shared >= 4 and shared >= min(len(a), len(b)) - 2
+
+
+# For each word a student typed, the indexed terms that stand for it. Each term comes
+# with the word it is folded from and how much it counts: 1 for the typed word.
+Meanings = dict[str, dict[str, tuple[str, float]]]
+
+
+def mentioned(meanings: Meanings, text: str) -> list[str]:
+    """The word the text has for each one asked: the student's own if it can be."""
+    return _found(meanings, set(tokenize(text)))
+
+
+def _found(meanings: Meanings, terms: set[str]) -> list[str]:
+    found = []
+    for options in meanings.values():
+        there = [option for term, option in options.items() if term in terms]
+        if there:
+            found.append(max(there, key=lambda option: option[1])[0])
+    return found
+
+
 @dataclass
 class Match:
     name: str
@@ -61,10 +88,10 @@ class Match:
     department: str
     confidence: str
     score: float
-    matched_terms: list[str]  # the "why", in the student's own words
-    related_terms: list[str]  # other words of the papers with a close meaning
+    matched_terms: list[str]  # the "why": the student's words, or a related one found
     matched_papers: list[dict] = field(repr=False)  # up to BEST_PAPERS, best first
     professor: dict = field(repr=False)
+    meanings: Meanings = field(repr=False)
 
 
 class Matcher:
@@ -74,8 +101,10 @@ class Matcher:
     of their best few papers. One document per professor would let a long
     publication list water down the papers that fit.
 
-    With a table of related words, a paper that says "tumor" also counts, for
-    less, towards "cancer". Without one, only the student's own words count.
+    With a table of related words, "melt" also finds "melting", for a bit less.
+    Words that only have a close meaning, as "veggies" and "vegetables", stand in when
+    no paper has the student's word. Used for every word, they buried the exact
+    matches as often as they helped. See docs/MATCHING_ENGINE.md.
     """
 
     K1, B = 1.5, 0.75
@@ -109,12 +138,7 @@ class Matcher:
         norm = self.K1 * (1 - self.B + self.B * self.docs[doc][2] / self.avgdl)
         return n * (self.K1 + 1) / (n + norm)
 
-    def meanings(self, interest: str) -> dict[str, dict[str, tuple[str, float]]]:
-        """For each word asked, the indexed terms that stand for it.
-
-        Each term comes with the word it is folded from and how much it counts:
-        1 for the student's own word, less for related ones.
-        """
+    def meanings(self, interest: str) -> Meanings:
         found = {}
         for term, word in {singular(w): w for w in words(interest)}.items():
             found[word] = {term: (word, 1.0)}
@@ -122,6 +146,8 @@ class Matcher:
                 continue
             for other, similarity in related_words(self.related, word):
                 near = singular(other)
+                if term in self.index and not same_word(term, near):
+                    continue
                 if near in self.index and near not in self.names and other not in STOP:
                     found[word].setdefault(near, (other, similarity ** self.CLOSENESS))
         return found
@@ -147,6 +173,7 @@ class Matcher:
                 a.casefold() for a in allowed}
 
         scored = self._score(interest) if interest.strip() else {}
+        meanings = self.meanings(interest)
         matched, rest = [], []
         for prof in self.professors:
             if not (keep(prof, "department", departments) and keep(prof, "school", schools)):
@@ -156,7 +183,8 @@ class Matcher:
             else:
                 rest.append(Match(prof["name"], prof.get("email") or "",
                                   prof.get("department") or "",
-                                  prof.get("confidence") or "none", 0.0, [], [], [], prof))
+                                  prof.get("confidence") or "none", 0.0, [], [], prof,
+                                  meanings))
         matched.sort(key=lambda m: -m.score)
         rest.sort(key=lambda m: (_last_name(m.professor).casefold(), m.name.casefold()))
         return matched + rest
@@ -164,7 +192,7 @@ class Matcher:
     def _score(self, interest: str) -> dict[int, Match]:
         """A Match for each professor with a word of the interest, or a related one."""
         scores: dict[int, float] = Counter()  # doc number -> score
-        hits: dict[int, dict[str, list[str]]] = {}  # doc number -> asked word -> terms
+        hits: dict[int, set[str]] = {}  # doc number -> terms
         meanings = self.meanings(interest)
         for word, terms in meanings.items():
             own = dict(self.index.get(singular(word), ()))
@@ -172,7 +200,7 @@ class Matcher:
             for term, (_, weight) in terms.items():
                 for doc, n in self.index.get(term, ()):
                     counts[doc] += weight * n
-                    hits.setdefault(doc, {}).setdefault(word, []).append(term)
+                    hits.setdefault(doc, set()).add(term)
             # Related words may lift a paper but never lower one: their own words
             # are what students mean most, and an exact rare word is a strong sign.
             # A paper with only a related word counts as part of a paper here.
@@ -182,7 +210,6 @@ class Matcher:
                 scores[doc] += max(own_idf * self._weigh(own.get(doc, 0), doc),
                                    any_idf * self._weigh(n, doc))
 
-        typed = {singular(word) for word in meanings}
         by_prof: dict[int, list[int]] = {}
         for doc in scores:
             by_prof.setdefault(id(self.docs[doc][0]), []).append(doc)
@@ -190,20 +217,11 @@ class Matcher:
         for key, found in by_prof.items():
             best = sorted(found, key=lambda doc: -scores[doc])[:self.BEST_PAPERS]
             prof = self.docs[best[0]][0]
-            own, near = [], Counter()
-            for word, terms in meanings.items():
-                seen = Counter(t for doc in best for t in hits[doc].get(word, ()))
-                if singular(word) in seen:
-                    own.append(word)
-                for term, n in seen.items():
-                    other, weight = terms[term]
-                    if weight < 1 and term not in typed:
-                        near[other] += weight * n * self._idf(len(self.index[term]))
             matches[key] = Match(
                 prof["name"], prof.get("email") or "", prof.get("department") or "",
                 prof.get("confidence") or "none", sum(scores[doc] for doc in best),
-                own, [w for w, _ in near.most_common()],
-                [self.docs[doc][1] for doc in best if self.docs[doc][1]], prof)
+                _found(meanings, set().union(*(hits[doc] for doc in best))),
+                [self.docs[doc][1] for doc in best if self.docs[doc][1]], prof, meanings)
         return matches
 
 

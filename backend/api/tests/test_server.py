@@ -35,6 +35,15 @@ class SiteTest(unittest.TestCase):
             {"text": "Melting ", "hit": False}, {"text": "Glaciers", "hit": True}])
         self.assertEqual(match["papers"][0]["words"], ["glacier", "greenland"])
 
+    def test_shows_and_marks_the_related_word_the_paper_uses(self):
+        site = Site([ADA], {"melt": "melting:82"})
+        paper = site.search("melt")["matches"][0]["papers"][0]
+        self.assertEqual(paper["words"], ["melting"])
+        self.assertEqual(paper["title"][0], {"text": "Melting", "hit": True})
+        draft = site.professor("ada-one", "melt")["draft"]
+        self.assertIn("Melting Glaciers", draft["body"])
+        self.assertEqual(draft["warning"], "")
+
     def test_marks_a_phrase_as_one_piece(self):
         self.assertEqual(highlight("Cold dark matter", {"dark", "matter"}), [
             {"text": "Cold ", "hit": False}, {"text": "dark matter", "hit": True}])
