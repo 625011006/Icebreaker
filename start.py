@@ -9,11 +9,14 @@ it. Press Ctrl+C to stop both.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import sys
 import threading
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from backend.api.server import make_server
@@ -35,6 +38,25 @@ def node_problem() -> str:
             "open a new Terminal window and run this again.")
 
 
+def already_running() -> str:
+    """What to tell the user if the site is already on, else "".
+
+    Next.js notes its address and process in a lock file, and refuses to start twice.
+    The file can outlive the site, so ask the address too.
+    """
+    try:
+        lock = json.loads((FRONTEND / ".next" / "dev" / "lock").read_text())
+        url, pid = lock["appUrl"], int(lock["pid"])
+        urllib.request.urlopen(url, timeout=10).close()
+    except urllib.error.HTTPError:
+        pass  # it answered, even if with an error page
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    return (f"The website is already running. Open {url} in your browser.\n"
+            "To restart it, press Ctrl+C in the Terminal window where it runs, then run "
+            f"this again.\nIf you can't find that window, run this first: kill {pid}")
+
+
 def install_packages() -> None:
     """Install the website's packages the first time, and when their list changes."""
     installed = FRONTEND / "node_modules" / ".package-lock.json"
@@ -45,7 +67,7 @@ def install_packages() -> None:
 
 
 def main() -> None:
-    problem = node_problem()
+    problem = node_problem() or already_running()
     if problem:
         sys.exit(problem)
     try:

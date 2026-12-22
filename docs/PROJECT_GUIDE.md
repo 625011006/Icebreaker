@@ -121,7 +121,7 @@ Run the website (needs Node.js from https://nodejs.org):
 
     python3 start.py
     # then open http://localhost:3000; Ctrl+C stops it
-    # restart it after you regenerate the data files
+    # new data files show up when you reload the page; new code needs a restart
 
 ## Known issues and gotchas
 

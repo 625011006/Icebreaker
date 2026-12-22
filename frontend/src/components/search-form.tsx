@@ -43,26 +43,24 @@ export function SearchForm({
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
-        {schools.length > 1 && (
-          <select
-            name="school"
-            aria-label="School"
-            defaultValue={school}
-            className={FILTER}
-            onChange={(e) => {
-              // The chosen department may not exist in the new school.
-              const form = e.currentTarget.form!;
-              const other = form.elements.namedItem("department");
-              if (other instanceof HTMLSelectElement) other.value = "";
-              form.requestSubmit();
-            }}
-          >
-            <option value="">All schools</option>
-            {schools.map((s) => (
-              <option key={s.name}>{s.name}</option>
-            ))}
-          </select>
-        )}
+        <select
+          name="school"
+          aria-label="School"
+          defaultValue={school}
+          className={FILTER}
+          onChange={(e) => {
+            // The chosen department may not exist in the new school.
+            const form = e.currentTarget.form!;
+            const other = form.elements.namedItem("department");
+            if (other instanceof HTMLSelectElement) other.value = "";
+            form.requestSubmit();
+          }}
+        >
+          <option value="">All schools</option>
+          {schools.map((s) => (
+            <option key={s.name}>{s.name}</option>
+          ))}
+        </select>
         <select
           name="department"
           aria-label="Department"
