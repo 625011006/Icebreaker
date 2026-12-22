@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import csv
 import unittest
 from collections import Counter
 from unittest import mock
@@ -105,6 +106,43 @@ def work(title="Paper", field="Chemistry", byline="James Smith", n=2, cites=5,
             "type": "article", "primary_topic": {"field": {"display_name": field}},
             "topics": [], "authorships": others + [me],
             "abstract_inverted_index": {f"w{i}": [i] for i in range(words)}}
+
+
+# Every top-level field in OpenAlex. A misspelled one would silently never match.
+OPENALEX_FIELDS = {
+    "Agricultural and Biological Sciences", "Arts and Humanities",
+    "Biochemistry, Genetics and Molecular Biology",
+    "Business, Management and Accounting", "Chemical Engineering", "Chemistry",
+    "Computer Science", "Decision Sciences", "Dentistry",
+    "Earth and Planetary Sciences", "Economics, Econometrics and Finance",
+    "Energy", "Engineering", "Environmental Science", "Health Professions",
+    "Immunology and Microbiology", "Materials Science", "Mathematics", "Medicine",
+    "Neuroscience", "Nursing", "Pharmacology, Toxicology and Pharmaceutics",
+    "Physics and Astronomy", "Psychology", "Social Sciences", "Veterinary"}
+
+
+class Departments(unittest.TestCase):
+    def test_every_department_in_the_roster_has_fields(self):
+        """Without an entry the field check is skipped, and namesakes get in."""
+        with (oe.DATA / "professors.csv").open(newline="", encoding="utf-8") as fh:
+            departments = {row["department"] for row in csv.DictReader(fh)} - {""}
+        self.assertTrue(departments)
+        self.assertEqual(departments - set(oe.DEPT_FIELDS), set())
+
+    def test_field_names_are_real_and_not_repeated(self):
+        for dept, (core, related) in oe.DEPT_FIELDS.items():
+            self.assertEqual((core | related) - OPENALEX_FIELDS, set(), dept)
+            self.assertEqual(core & related, set(), dept)
+
+    def test_biologist_is_chosen_over_a_namesake_in_the_medical_school(self):
+        medic = candidate(works=99, orcid="x", fields=Counter({"Medicine": 99}))
+        biologist = candidate(orcid="y", fields=Counter({
+            "Biochemistry, Genetics and Molecular Biology": 6, "Medicine": 4}))
+        for dept in ("Developmental and Cell Biology", "Ecology and Evolutionary Biology",
+                     "Molecular Biology and Biochemistry", "Neurobiology and Behavior",
+                     "Systems Biology"):
+            best, _ = oe.choose({"m": medic, "b": biologist}, oe.DEPT_FIELDS[dept])
+            self.assertIs(best, biologist, dept)
 
 
 class Resolve(unittest.TestCase):
