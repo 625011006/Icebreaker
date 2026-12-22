@@ -1,0 +1,1889 @@
+# The email formats. One is picked at random each time a student opens a professor.
+# Using them costs nothing: no AI is called. To add one, copy a block and rewrite it,
+# then run: python3 -m unittest backend.draft.tests.test_formats
+#
+# Each block starts with === and a name that only we see. Then:
+#   subject:   the subject line when a paper matches the student's interest
+#   subject2:  the subject line when no paper does
+#   paper>     at the start of a line: use this line only when a paper matches
+#   website>   at the start of a line: use this line only when no paper does
+# Every other line is always used.
+#
+# Filled in for you:
+#   {last}      the professor's last name
+#   {topic}     what the student typed. Never start a sentence with it.
+#   {paper}     your paper "Title" (2024)
+#   {title}     only the paper's title
+#   {detail}    a full sentence from the abstract. It has to come after {paper}.
+#   {question}  a full question about the paper. It has to come after {detail}.
+#
+# Left for the student: blanks such as [your name]. A blank has to start with "your",
+# "year", "major", "relevant", "skills" or "Add", so the website can find it.
+#
+# Keep them honest. Never say that the student read the paper, and never state
+# something about the student that we don't know. Leave a blank instead.
+
+=== classic
+subject: Question about "{title}"
+subject2: Undergraduate interested in your research
+
+Dear Professor {last},
+
+paper> My name is [your name], and I'm a [year] [major] major at UCI. I'm interested in {topic}, and while looking for related UCI research I found {paper}.
+website> My name is [your name], and I'm a [year] [major] major at UCI. I'm interested in {topic}, and I'm looking for UCI faculty who work on it.
+
+paper> {detail} {question}
+website> [Add one sentence about something specific on their website.]
+
+I've taken [relevant courses] and have experience with [skills]. Would you be open to a short meeting about whether I could help with your group's work? I'm happy to start with reading or small tasks.
+
+Thank you for your time,
+[your name]
+
+=== question before anything else
+subject: A question about "{title}"
+subject2: A question about your current research
+
+Dear Professor {last},
+
+paper> I have a question about {paper}. {detail} {question}
+website> I have a question about your current research. [Add your question about something on their website.]
+
+I ask because I'm a [year] [major] major looking for a research group, and the area I want to learn is {topic}. If you take undergraduates, could I stop by your office hours to talk about it?
+
+Sincerely,
+[your name]
+
+=== two sentences
+subject: Undergraduate research in {short_topic}
+subject2: Undergraduate research in {short_topic}
+
+Hi Professor {last},
+
+paper> I'm [your name], a [year] [major] major, and I came across {paper} while looking for research on {topic}. Do you have room for an undergraduate this year, and if so, what should I send you?
+website> I'm [your name], a [year] [major] major, and I'm looking for a research group that works on {topic}. [Add one sentence about why this group.] Do you have room for an undergraduate this year, and if so, what should I send you?
+
+Thanks,
+[your name]
+
+=== facts as a list
+subject: Undergraduate looking for a research position
+subject2: Undergraduate looking for a research position
+
+Dear Professor {last},
+
+I would like to join a research group, and yours is one I hope to learn more about. The short version:
+
+- Who I am: [your name], [year], [major] major at UCI
+- What I want to study: {topic}
+paper> - What led me to you: {paper}
+website> - What led me to you: [Add one thing from their website.]
+- Courses so far: [relevant courses]
+- Skills I can use now: [skills]
+- Time I can give: [your hours per week]
+
+paper> {detail}
+
+If this could be a fit, may I come by for fifteen minutes? If it isn't, a one-word reply is completely fine.
+
+Best regards,
+[your name]
+
+=== asks who to talk to
+subject: Who should I ask about joining your group?
+subject2: Who should I ask about joining your group?
+
+Hello Professor {last},
+
+Is there a graduate student or postdoc in your group I could talk to about what undergraduates do there? I know your own time is limited, and I'd be glad to start with them.
+
+paper> I'm a [year] [major] major interested in {topic}. A search for UCI work on it turned up {paper}. {detail}
+website> I'm a [year] [major] major interested in {topic}. [Add one sentence about the part of their website that made you write.]
+
+Many thanks,
+[your name]
+
+=== asks only for advice
+subject: Advice for a student interested in {short_topic}
+subject2: Advice for a student interested in {short_topic}
+
+Dear Professor {last},
+
+I'm not writing to ask for a position. I'm a [year] [major] major trying to work out how people get started in {topic}, and I would value the view of someone who does research at UCI.
+
+paper> I found {paper} and got as far as the abstract. {detail} What would a student need to learn first to follow the rest?
+website> What would a student need to learn before they could be useful in a group like yours? [Add one sentence naming a project on their website.]
+
+A few lines by email would already help a lot.
+
+With thanks,
+[your name]
+
+=== skills before interest
+subject: Could your group use an extra pair of hands?
+subject2: Could your group use an extra pair of hands?
+
+Dear Professor {last},
+
+Could your group use an undergraduate who knows [skills]? I learned them through [your class, job or project], and I'd like to put them to use in research on {topic}.
+
+paper> The work that pointed me to you is {paper}. {detail}
+website> [Add one sentence about where those skills might fit in their research.]
+
+I'm [your name], a [year] [major] major. I can send my transcript and a resume, or show you something I've made, whichever is most useful.
+
+Kind regards,
+[your name]
+
+=== numbered questions
+subject: Three short questions about "{title}"
+subject2: Three short questions about your group
+
+Dear Professor {last},
+
+paper> My name is [your name], and I'm a [year] [major] major. I found {paper} while searching for {topic}. {detail} I have three short questions:
+website> My name is [your name], and I'm a [year] [major] major. I'm trying to learn who at UCI works on {topic}. I have three short questions:
+
+paper> 1. {question}
+website> 1. [Add your question about something on their website.]
+2. Do undergraduates take part in this research?
+3. If so, what do you look for in them?
+
+Answer whichever is quickest. I appreciate it.
+
+Regards,
+[your name]
+
+=== office hours
+subject: May I come to your office hours?
+subject2: May I come to your office hours?
+
+Dear Professor {last},
+
+May I come to your office hours to ask about research, even though I may not be in your class? I'm [your name], a [year] [major] major.
+
+paper> I'd like to talk about {paper}, which I found while looking into {topic}. {detail} {question}
+website> I'd like to talk about {topic} and how your group approaches it. [Add one sentence about something specific on their website.]
+
+If office hours are only for your courses, I'm also free [your free times].
+
+Thank you,
+[your name]
+
+=== course story
+subject: From a class to research in {short_topic}
+subject2: From a class to research in {short_topic}
+
+Dear Professor {last},
+
+In [relevant courses], the part I wanted more of was [your favorite part of the class]. That is how I ended up searching for UCI research on {topic}.
+
+paper> The search led me to {paper}. {detail} It made me wonder: {question}
+website> The search led me to your page. [Add one sentence about what you found there.]
+
+I'm a [year] [major] major, and I'd like to see how this work is done outside a classroom. Is there a way for an undergraduate to help in your group next quarter?
+
+Sincerely,
+[your name]
+
+=== postscript with the paper
+subject: Looking for a research mentor in {short_topic}
+subject2: Looking for a research mentor in {short_topic}
+
+Dear Professor {last},
+
+I'm [your name], a [year] [major] major, and I'm looking for a research mentor. I want to work on {topic}. I have [skills], and I can commit [your hours per week] through [your end date].
+
+Would you be willing to meet once, so I can hear what your group is doing now and you can decide whether I'd be useful?
+
+Thank you,
+[your name]
+
+paper> P.S. The work that brought me to you was {paper}. {detail}
+website> P.S. [Add one sentence about what on their website brought you here.]
+
+=== honest about being new
+subject: New to research and interested in {short_topic}
+subject2: New to research and interested in {short_topic}
+
+Hello Professor {last},
+
+I'll be upfront about where I stand: [Add one sentence about any research you've done, or say that this would be your first.] What I do have is [skills] and a real interest in {topic}.
+
+paper> I found {paper}, and I'm sure I don't yet understand all of it. {detail} Is there something I should learn before asking to join work like this?
+website> I'm sure I don't yet understand everything your group does. [Add one sentence about the part you'd most like to understand.] Is there something I should learn before asking to join?
+
+Best,
+[your name], [year], [major]
+
+=== the abstract line leads
+subject: Something in the abstract of "{title}"
+subject2: One thing from your website
+
+Dear Professor {last},
+
+paper> I'm writing about something in the abstract of {paper}. {detail}
+website> I'm writing about one thing on your website. [Add what it was and why you noticed it.]
+
+paper> {question}
+website> [Add your question about it.]
+
+I'm [your name], a [year] [major] major, and I'd like to get involved in research on {topic}. If you have ten minutes for a student with more questions like this one, I'd be grateful.
+
+Respectfully,
+[your name]
+
+=== small task offer
+subject: Offering a few hours a week
+subject2: Offering a few hours a week
+
+Hi Professor {last},
+
+Every group has jobs nobody gets around to: cleaning data, labeling files, checking references, washing glassware. I'd be glad to take some of those on in exchange for seeing how research on {topic} works.
+
+I'm a [year] [major] major with [your hours per week] to give and experience with [skills].
+
+paper> I found your group through {paper}. {detail}
+website> [Add one sentence about how you found their group.]
+
+Would that be useful to anyone on your team?
+
+Thanks for considering it,
+[your name]
+
+=== research credit
+subject: Research for course credit with your group
+subject2: Research for course credit with your group
+
+Dear Professor {last},
+
+I hope to earn course credit for research with a faculty mentor. My interest is {topic}, so I'm asking you.
+
+paper> Of the UCI work I found on it, {paper} seemed closest to what I'd like to learn. {detail}
+website> [Add one sentence about the project on their website closest to what you'd like to learn.]
+
+I'm a [year] [major] major and have finished [relevant courses]. Are you supervising students for credit in [your target quarter], and is there an application?
+
+Thank you for your help,
+[your name]
+
+=== summer
+subject: Summer research in {short_topic}
+subject2: Summer research in {short_topic}
+
+Dear Professor {last},
+
+I'd like to spend part of the summer on research instead of only hearing about it in class. I'm a [year] [major] major at UCI, available from [your start date] to [your end date].
+
+paper> My interest is {topic}, which is how I came to {paper}. {question}
+website> My interest is {topic}. [Add one sentence about a project on their website you'd like to help with.]
+
+Does your group take undergraduates over the summer? If the answer depends on funding, I'm willing to look into fellowships on my side.
+
+Sincerely,
+[your name]
+
+=== group meeting
+subject: Could I sit in on a group meeting?
+subject2: Could I sit in on a group meeting?
+
+Dear Professor {last},
+
+Would you allow an undergraduate to sit in on one of your group meetings? I'd listen, take notes and stay out of the way.
+
+I'm [your name], a [year] [major] major. I'm trying to find out what research on {topic} looks like from week to week, before I ask anyone for a place in their group.
+
+paper> I learned about your work from {paper}. {detail}
+website> [Add one sentence about which of their projects you'd most like to hear about.]
+
+Whatever you decide, thank you for reading this.
+
+[your name]
+
+=== reading suggestion
+subject: What should I read after "{title}"?
+subject2: What should I read to understand your research?
+
+Hello Professor {last},
+
+paper> What would you tell an undergraduate to read before, or alongside, {paper}? I found it while searching for {topic}, and I want to understand it properly. {detail}
+website> What would you tell an undergraduate to read first about your research? I'm interested in {topic} and want a proper start. [Add one sentence about the project you'd like to understand.]
+
+I'm a [year] [major] major, so a textbook chapter or a review is probably the right level. Later on, I'd also like to ask about helping in your group, but I'd like to do the reading first.
+
+Thank you,
+[your name]
+
+=== formal letter
+subject: Inquiry regarding undergraduate research opportunities
+subject2: Inquiry regarding undergraduate research opportunities
+
+Dear Professor {last},
+
+I am writing to inquire whether your research group will have an opening for an undergraduate assistant in the coming term. I am a [year] student at the University of California, Irvine, majoring in [major].
+
+paper> My academic interest is in {topic}. In searching for faculty with related research, I found {paper}. {detail}
+website> My academic interest is in {topic}. In searching for faculty with related research, I found your profile. [Add one sentence about the research described there.]
+
+My coursework includes [relevant courses], and I have working knowledge of [skills]. I would be pleased to provide a transcript, a resume and the names of instructors who know my work.
+
+I would be grateful for the opportunity to speak with you at a time of your choosing.
+
+Yours sincerely,
+[your name]
+
+=== relaxed
+subject: Hello from an undergrad interested in {short_topic}
+subject2: Hello from an undergrad interested in {short_topic}
+
+Hi Professor {last},
+
+paper> I went looking for people at UCI who study {topic} and ended up on {paper}. {detail} So now I'm curious: {question}
+website> I went looking for people at UCI who study {topic} and ended up on your page. [Add one sentence about what you noticed there.]
+
+A bit about me: [your name], [year], [major]. Outside class I [your hobby or project]. I'd love to help out in a research group, and I don't mind starting at the bottom.
+
+Any chance you'd have time to chat?
+
+Cheers,
+[your name]
+
+=== personal reason
+subject: Why I'm interested in {short_topic}
+subject2: Why I'm interested in {short_topic}
+
+Dear Professor {last},
+
+[Add two sentences about the moment or experience that got you interested in this topic.] Since then I've wanted to work on {topic}, and I'm now looking for a place at UCI to do it.
+
+paper> That is what led me to {paper}. {detail}
+website> That is what led me to your group. [Add one sentence about how their research connects to your story.]
+
+I'm a [year] [major] major. If you think there might be something I could contribute, I'd be happy to come and talk whenever suits you.
+
+Warmly,
+[your name]
+
+=== one paragraph
+subject: Interested in your work on "{title}"
+subject2: Interested in your research
+
+Dear Professor {last},
+
+paper> I'm [your name], a [year] [major] major, and I'm hoping to find a research group where I can learn about {topic}. While searching I found {paper}. {detail} {question} I've completed [relevant courses], and if you're open to having an undergraduate around, I'd be glad to meet, send my transcript, or simply start with whatever you'd suggest I learn.
+website> I'm [your name], a [year] [major] major, and I'm hoping to find a research group where I can learn about {topic}. [Add one sentence about the project on their website that interests you most.] I've completed [relevant courses], and if you're open to having an undergraduate around, I'd be glad to meet, send my transcript, or simply start with whatever you'd suggest I learn.
+
+Thank you,
+[your name]
+
+=== what I can and cannot do
+subject: What I could bring to your group
+subject2: What I could bring to your group
+
+Dear Professor {last},
+
+I'd like to work on {topic} with you, so here is a fair picture of what you'd be getting.
+
+What I can do already: [skills].
+What I'd need to be taught: [your biggest gap].
+How long I can stay: [your timeframe].
+
+paper> What I'd hope to learn is closer to {paper}. {detail}
+website> What I'd hope to learn: [Add one thing their group does that you'd like to learn.]
+
+I'm [your name], a [year] [major] major. If that balance works for you, could we find a time to talk?
+
+Best wishes,
+[your name]
+
+=== career path
+subject: How did you get into {short_topic}?
+subject2: How did you get into {short_topic}?
+
+Hello Professor {last},
+
+How did you come to do the research you do now? I'm a [year] [major] major thinking about what comes after my degree, and I find that people's real paths tell me more than program websites.
+
+paper> I'm drawn to {topic}, and I came across {paper} when I looked for it at UCI. {question}
+website> I'm drawn to {topic}. [Add one sentence about something in their background or research you'd like to ask about.]
+
+If you have twenty minutes this month, I'd be grateful to hear the story. I'd also like to know what students in your group usually work on.
+
+Kindly,
+[your name]
+
+=== coding angle
+subject: Help with code or data in your group
+subject2: Help with code or data in your group
+
+Dear Professor {last},
+
+Does your group have code to tidy, data to process or figures to remake? That's where I think I could help soonest. I work with [your programming languages or tools], and here is an example of something I made: [your project link].
+
+paper> I'm interested in {topic}, and I found your group through {paper}. {detail}
+website> I'm interested in {topic}. [Add one sentence about where data or code comes up in their research.]
+
+I'm [your name], a [year] [major] major. I could start with one small, well-defined job, so you can judge the result before deciding anything more.
+
+Thanks,
+[your name]
+
+=== lab bench angle
+subject: Undergraduate available for hands-on work
+subject2: Undergraduate available for hands-on work
+
+Dear Professor {last},
+
+I'm looking for hands-on research where I can learn proper technique from the people who use it every day. My hands-on experience so far: [Add one sentence about lab classes, fieldwork or building things.]
+
+paper> The subject I'd most like to do this in is {topic}. My search for it led me to {paper}. {detail}
+website> The subject I'd most like to do this in is {topic}. [Add one sentence about the methods described on their website.]
+
+I'm [your name], [year], [major]. I can be there [your free times] and will complete any safety training first. Is there someone I should speak to about joining?
+
+Thank you,
+[your name]
+
+=== problem first
+subject: The open question in "{title}"
+subject2: An open question in your field
+
+Dear Professor {last},
+
+What is still unsolved about {topic}? That is what I'd like to spend my time at UCI working on, even in a very small way.
+
+paper> The closest I've come to an answer is the abstract of {paper}. {detail} {question}
+website> [Add one sentence about an unsolved problem mentioned on their website.] Is that the question your group is working on now?
+
+I'm [your name], a [year] [major] major with [relevant courses] behind me. If there's a corner of this problem where an undergraduate could be useful, I'd like to hear about it.
+
+Yours,
+[your name]
+
+=== very short
+subject: Room for an undergraduate?
+subject2: Room for an undergraduate?
+
+Professor {last},
+
+Are you taking undergraduate researchers? I'm a [year] [major] major interested in {topic}.
+
+paper> I found you through {paper}.
+website> [Add one sentence about what on their website caught your eye.]
+
+[your name]
+
+=== introduction by a classmate or instructor
+subject: Introduction from a UCI undergraduate
+subject2: Introduction from a UCI undergraduate
+
+Dear Professor {last},
+
+[Add one sentence about who suggested you write, or delete this line.] I'm [your name], and I study [major] in my [year] year.
+
+paper> I've been looking for people who work on {topic}, and {paper} came up. {detail}
+website> I've been looking for people who work on {topic}, and your group came up. [Add one sentence about their research.]
+
+Could we find a quarter of an hour to talk about what your students are working on? I'll bring questions and keep to the time.
+
+All the best,
+[your name]
+
+=== phone call
+subject: Ten minutes by phone or Zoom?
+subject2: Ten minutes by phone or Zoom?
+
+Hello Professor {last},
+
+Could I have ten minutes of your time by phone or Zoom? I have one thing to ask and one thing to offer.
+
+paper> The question is about {paper}. {detail} {question}
+website> The question: [Add your question about something on their website.]
+
+The offer is my time. I'm a [year] [major] major who would like to learn about {topic} by helping with it, [your hours per week] a week.
+
+I can call [your free times]. If writing is easier for you, that works just as well.
+
+Thank you,
+[your name]
+
+=== question and answer style
+subject: A student's introduction, in four answers
+subject2: A student's introduction, in four answers
+
+Dear Professor {last},
+
+Who is writing? [your name], a [year] [major] major.
+
+paper> Why you? I searched for {topic} and found {paper}. {detail}
+website> Why you? I searched UCI for {topic} and found your group. [Add one sentence about their research.]
+
+What do I want? A chance to help with research and learn how it is done.
+
+What do I need from you now? Only a yes or no on whether it's worth sending you my resume.
+
+Thank you,
+[your name]
+
+=== replication interest
+subject: Learning how the work in "{title}" was done
+subject2: Learning how your group does its work
+
+Dear Professor {last},
+
+I'm less curious about results than about how people get them. Which steps take a week and which take a year? What goes wrong?
+
+paper> I'd love to ask that about {paper}. {detail}
+website> I'd love to ask that about your research. [Add one sentence naming a project on their website.]
+
+I'm [your name], a [year] [major] major interested in {topic}. If someone in your group would let me watch them work for an afternoon, I would learn a great deal, and I'd be happy to help in return.
+
+Gratefully,
+[your name]
+
+=== past project
+subject: A student project close to your research
+subject2: A student project close to your research
+
+Dear Professor {last},
+
+One project I've worked on is [your project]. [Add one sentence about what you did and what you learned from it.] It left me wanting to do something more serious on {topic}.
+
+paper> That's when I found {paper}. {detail} {question}
+website> That's when I found your group. [Add one sentence about how their research goes further than your project.]
+
+Would you look at a one-page summary of my project and tell me whether I'm ready to help in your group?
+
+Best regards,
+[your name]
+[year], [major]
+
+=== long-term
+subject: Looking for a group to stay with
+subject2: Looking for a group to stay with
+
+Dear Professor {last},
+
+I'm hoping to find one research group and stay with it until I graduate in [your graduation date]. I'd rather learn one subject well than sample several, and the subject is {topic}.
+
+paper> My search for it led me to {paper}. {detail}
+website> [Add one sentence about why their group would be the right place for that.]
+
+Because I'd be around for a while, the time someone spends training me in the first months should pay off later. I've finished [relevant courses], and I'm a [year] [major] major.
+
+May I visit and see how your group works?
+
+Sincerely,
+[your name]
+
+=== reply with one letter
+subject: A quick question you can answer with one letter
+subject2: A quick question you can answer with one letter
+
+Dear Professor {last},
+
+I'm [your name], a [year] [major] major, and I'd like to do research on {topic}. To save you time, you can reply with a single letter:
+
+A. Yes, send me your resume.
+B. Not now, but ask again next quarter.
+C. No, but talk to someone else in the department.
+
+paper> In case it helps you decide, I'm writing because of {paper}. {detail}
+website> In case it helps you decide: [Add one sentence about why you're writing to them in particular.]
+
+Thank you either way,
+[your name]
+
+=== volunteer first
+subject: Volunteering in your group
+subject2: Volunteering in your group
+
+Dear Professor {last},
+
+I'd like to volunteer in your group for a few weeks. If it goes well, we could talk about something longer. If it doesn't, you've lost very little.
+
+paper> My interest is in {topic}, and {paper} is what made me think of your group. {detail}
+website> My interest is in {topic}. [Add one sentence about what made you think of their group.]
+
+I'm a [year] [major] major. My schedule leaves [your free times] open, and I have experience with [skills].
+
+Shall I send a resume?
+
+[your name]
+
+=== compliment-free
+subject: Undergraduate research position
+subject2: Undergraduate research position
+
+Dear Professor {last},
+
+I'm asking about an undergraduate position in your group.
+
+paper> Interest: {topic}. Source: {paper}. {detail}
+website> Interest: {topic}. [Add one sentence about the project of theirs you want to join.]
+
+Background: [year], [major], [relevant courses], [skills].
+
+Availability: [your hours per week], from [your start date].
+
+Next step: I can meet any time you name, or send documents today.
+
+Regards,
+[your name]
+
+=== methods question
+subject: How was the work in "{title}" done?
+subject2: What methods does your group use?
+
+Hello Professor {last},
+
+Which method or tool does your group rely on most, and could an undergraduate learn it in a quarter?
+
+paper> I'm asking because of {paper}. {detail} I'd like to understand how a result like that is reached.
+website> I'm asking because I'd like to understand how your results are reached. [Add one sentence about a method mentioned on their website.]
+
+My own toolbox has [skills] in it so far. I'm [your name], a [year] [major] major, and my interest is {topic}.
+
+If the answer is yes, I'd be glad to start learning that method now, before asking for any of your time.
+
+Thanks so much,
+[your name]
+
+=== community or real-world angle
+subject: Where research in {short_topic} meets everyday life
+subject2: Where your research meets everyday life
+
+Dear Professor {last},
+
+I care about {topic} because of what it means outside the university. [Add one sentence about a place, person or problem you have in mind.]
+
+paper> I wanted to know who at UCI works on it, and I found {paper}. {detail} Who do you hope will use this work?
+website> I wanted to know who at UCI works on it, and I found your group. [Add one sentence about their research.] Who do you hope will use this work?
+
+I'm a [year] [major] major, and I'd like to help with research that matters to people. Is there a place for that in your group?
+
+With respect,
+[your name]
+
+=== scheduling options
+subject: Could we meet for fifteen minutes?
+subject2: Could we meet for fifteen minutes?
+
+Dear Professor {last},
+
+Would one of these times suit you for a fifteen-minute meeting?
+
+- [your first free time]
+- [your second free time]
+- [your third free time]
+
+paper> I'd like to ask about {paper} and about joining research on {topic}. {detail}
+website> I'd like to ask about your current projects and about joining research on {topic}. [Add one sentence about the project you'd ask about first.]
+
+I'm [your name], in my [year] year as a [major] major. I'll come to your office, or send a link if online is better.
+
+Thank you,
+[your name]
+
+=== scholarship or fellowship
+subject: Faculty mentor for an undergraduate research proposal
+subject2: Faculty mentor for an undergraduate research proposal
+
+Dear Professor {last},
+
+Do you ever mentor undergraduates who apply for research funding? I'd like to propose something small on {topic}.
+
+paper> My starting point is {paper}. {detail} {question}
+website> My starting point is your group's research. [Add one sentence about the project you'd build on.]
+
+I'd write the first draft of the proposal myself and bring it to you, so you'd be correcting a page and not starting one. The deadline I have in mind is [your application deadline].
+
+Would you consider it? I'm a [year] [major] major with experience in [skills].
+
+Sincerely,
+[your name]
+
+=== what are you working on now
+subject: What came after "{title}"?
+subject2: What is your group working on now?
+
+Dear Professor {last},
+
+paper> What has your group done since {paper}? Published work is always a little behind what people are doing today, so I'd like to ask you directly. {detail}
+website> What is your group working on this quarter? Websites are often a little behind, so I'd like to ask you directly. [Add one sentence about the project on their website you'd like news of.]
+
+My name is [your name]. I'm a [year] [major] major, my interest is {topic}, and I'm looking for a current project where another pair of hands would help.
+
+Looking forward to hearing from you,
+[your name]
+
+=== ask the right fit
+subject: Would I be a good fit for your group?
+subject2: Would I be a good fit for your group?
+
+Hi Professor {last},
+
+What makes an undergraduate work out well in your group, and what makes one not work out? I'd like to know before I apply, so I don't waste your time or mine.
+
+About me: I'm a [year] [major] major. I work best when [your working style]. I've used [skills].
+
+paper> About the subject: I'm interested in {topic}, and {paper} is how I found you. {detail}
+website> About the subject: I'm interested in {topic}. [Add one sentence about how that connects to their research.]
+
+I'd appreciate a frank answer.
+
+[your name]
+
+=== teaching angle
+subject: Helping explain work in {short_topic}
+subject2: Helping explain your research to other students
+
+Dear Professor {last},
+
+I think the best test of understanding something is whether you can explain it to a beginner. [Add one sentence about any tutoring, writing or teaching you've done.]
+
+paper> I'd like to understand {topic} well enough to do that. I found {paper}. {detail} How would you explain why it matters to a first-year student?
+website> I'd like to understand {topic} well enough to do that. How would you explain your research to a first-year student? [Add one sentence about the part of it you'd want explained.]
+
+If your group ever needs help with figures, web pages or outreach, I'd be glad to do that while I learn the research itself. I'm a [year] [major] major.
+
+Best,
+[your name]
+
+=== comparing two papers
+subject: Two questions after finding "{title}"
+subject2: Two questions about your research
+
+Dear Professor {last},
+
+paper> While searching for {topic}, I found {paper}. {detail} It left me with two questions.
+website> While searching for UCI research on {topic}, I found your page. It left me with two questions.
+
+paper> The first is about the work: {question}
+website> The first is about the work: [Add your question about one of their projects.]
+
+The second is about people: how do undergraduates usually end up working with you?
+
+I'm hoping to be one of them. I'm [your name], [year], studying [major], and I've taken [relevant courses].
+
+Thank you for your patience with both,
+[your name]
+
+=== early interest
+subject: Planning ahead for research
+subject2: Planning ahead for research
+
+Dear Professor {last},
+
+This isn't urgent. I'd like to join a research group in [your target quarter], and I'm writing early so that I can prepare properly.
+
+paper> I'd like to work on {topic}, and {paper} is a good example of what I mean. {detail}
+website> I'd like to work on {topic}. [Add one sentence about a project of theirs that is a good example of what you mean.]
+
+Which class, language or technique should I have under my belt by then? I've finished [relevant courses], and I can plan my next ones around your answer.
+
+Many thanks,
+[your name], [year] [major] major
+
+=== group culture
+subject: What is it like to work in your group?
+subject2: What is it like to work in your group?
+
+Hello Professor {last},
+
+I'm choosing where to apply for undergraduate research, and I'd like to know what a normal week in your group is like. How many people are there? Do undergraduates have their own projects or help with someone else's?
+
+paper> I put your group on my list because of {paper}. {detail} It fits what I want to learn about {topic}.
+website> I put your group on my list because of {topic}. [Add one sentence about what on their website made you add them.]
+
+If one of your students would rather answer than you, please feel free to pass this on.
+
+Thanks,
+[your name]
+[major], [year]
+
+=== starts with thanks
+subject: Thank you, and a request
+subject2: Thank you, and a request
+
+Dear Professor {last},
+
+paper> Thank you for making your work easy to find. A search for {topic} brought me to {paper}. {detail}
+website> Thank you for describing your work where students can find it. A search for {topic} brought me to your page. [Add one sentence about what you learned from it.]
+
+My request is simple. I'm a [year] [major] major looking for a first conversation with someone in this field, and I'd like it to be with you. Would you have a few minutes in the next two weeks?
+
+Gratefully,
+[your name]
+
+=== shadowing
+subject: Could I shadow someone in your group for a day?
+subject2: Could I shadow someone in your group for a day?
+
+Dear Professor {last},
+
+Could I spend one day following a member of your group? I'm trying to decide whether research is for me, and one real day would tell me more than anything I can look up.
+
+paper> I chose your group because of {topic} and because I found {paper}. {detail}
+website> I chose your group because of {topic}. [Add one sentence about the research you'd hope to see.]
+
+I'm [your name], a [year] [major] major. [your free days] are free for me, and I'll follow whatever rules apply to visitors.
+
+Thank you for considering it,
+[your name]
+
+=== reading group
+subject: Does your group have a journal club?
+subject2: Does your group have a journal club?
+
+Hello Professor {last},
+
+Does your group run a journal club or reading group that an undergraduate could join? I'd like to learn how researchers pick apart new work, and I'd do the reading every week.
+
+paper> I'm interested in {topic}. The first thing I'd want to discuss is {paper}. {detail} {question}
+website> I'm interested in {topic}. [Add one sentence about the research of theirs you'd most like to discuss.]
+
+I'm a [year] [major] major. If no such group exists, I'd still be glad to hear what your students are reading at the moment.
+
+Best,
+[your name]
+
+=== if not you then who
+subject: Looking for the right person in {short_topic}
+subject2: Looking for the right person in {short_topic}
+
+Dear Professor {last},
+
+You may not be the right person to ask, and if so I apologize. I'm trying to find out who at UCI has room for an undergraduate interested in {topic}.
+
+paper> I'm starting with you because of {paper}. {detail}
+website> I'm starting with you. [Add one sentence about why.]
+
+If it's you, I'd love to talk. If it's someone else, a name is all I need.
+
+Thank you,
+[your name]
+[year], [major]
+
+=== before and after a class
+subject: Taking your course, then joining your research?
+subject2: Taking your course, then joining your research?
+
+Dear Professor {last},
+
+Is it better to take one of your courses before asking about research, or can the two happen together? I'm a [year] [major] major planning the rest of my degree around {topic}.
+
+paper> What I'd be working toward is research like {paper}. {detail}
+website> What I'd be working toward is research like yours. [Add one sentence about the project you mean.]
+
+So far I've taken [relevant courses]. If there's a class you wish your undergraduates had finished, I'll sign up for it.
+
+Appreciatively,
+[your name]
+
+=== single focused request
+subject: Request for a meeting about {short_topic}
+subject2: Request for a meeting about {short_topic}
+
+Dear Professor {last},
+
+I'd like to request a meeting.
+
+Purpose: to ask how a [year] [major] major can begin research on {topic}.
+
+paper> Reason I'm asking you: {paper}. {detail}
+website> Reason I'm asking you: [Add one sentence about their research.]
+
+Length: twenty minutes, or less if you prefer.
+
+I'll send my questions the day before so you can see whether they're worth your time.
+
+Thank you,
+[your name]
+
+=== curiosity list
+subject: Things I'd like to understand better in {short_topic}
+subject2: Things I'd like to understand better in {short_topic}
+
+Hi Professor {last},
+
+Here are a few things I'd like to understand about {topic}:
+
+- [your first question]
+- [your second question]
+paper> - About {paper}: {question}
+website> - [Add your question about something on their website.]
+
+My guess is that some of these have easy answers and some have none. I'd like to be somewhere people work on the second kind. I'm [your name], a [year] [major] major. Could I bring the list to you, and ask about joining your group while I'm there?
+
+Thank you,
+[your name]
+
+=== mentor match
+subject: What kind of students do you mentor?
+subject2: What kind of students do you mentor?
+
+Dear Professor {last},
+
+A good mentor matters more to me than a perfect topic, so let me say how I learn: [Add one sentence about how you learn best.]
+
+paper> The topic still counts, of course. Mine is {topic}, and I found {paper} when I searched for it. {detail}
+website> The topic still counts, of course. Mine is {topic}. [Add one sentence about how their research relates to it.]
+
+Who usually trains new undergraduates in your group, and how often do you see them yourself? I'm a [year] [major] major, and I'm ready to apply if the answer sounds like a match.
+
+Sincerely,
+[your name]
+
+=== offers a trial task
+subject: Would you give me a test task?
+subject2: Would you give me a test task?
+
+Dear Professor {last},
+
+A resume says little about whether a student will be useful. Would you, or someone in your group, give me a small test task instead? I'll return it within a week, and you can judge from that.
+
+paper> It could be anything connected to {topic}, or to {paper}. {detail}
+website> It could be anything connected to {topic}, or to your current projects. [Add one sentence about the project you'd most like to help with.]
+
+I'm [your name], studying [major] in my [year] year. I know [skills], and I'm willing to learn whatever else the task needs.
+
+Best,
+[your name]
+
+=== the abstract confused me
+subject: Help understanding "{title}"
+subject2: Help understanding your research
+
+Dear Professor {last},
+
+paper> May I ask for help with something I don't understand? It's in the abstract of {paper}. {detail} {question}
+website> May I ask for help with something I don't understand? It's on your website. [Add the part you don't follow.] What should I look up to make sense of it?
+
+A pointer to the right chapter or keyword would be enough. I'm a [year] [major] major trying to learn about {topic}, with the aim of joining a group once I know enough to be helpful.
+
+Thank you for your patience,
+[your name]
+
+=== excited but brief
+subject: I'd love to get started in {short_topic}
+subject2: I'd love to get started in {short_topic}
+
+Hi Professor {last}!
+
+I'm [your name], and I'd love to learn more about {topic}.
+
+paper> I just found {paper}. {detail} {question}
+website> I just found your page. [Add one sentence about your favorite thing on it.]
+
+Is there any way I could get involved, even in a tiny role? I'm a [year] in [major], and I'm around campus [your free days].
+
+Thank you so much!
+[your name]
+
+=== limits up front
+subject: What I'm asking for, and what I'm not
+subject2: What I'm asking for, and what I'm not
+
+Dear Professor {last},
+
+I'm not asking for a letter, a salary or a project of my own. I'm asking whether I can be useful to someone in your group while I learn about {topic}.
+
+paper> I decided to ask you because of {paper}. {detail}
+website> I decided to ask you because of what your group works on. [Add one sentence naming it.]
+
+I'm a [year] [major] major. I have [your hours per week] free, and I'd like to be there every week rather than only when it suits me.
+
+Is that something you could use?
+
+Regards,
+[your name]
+
+=== sentence-completion humor
+subject: The specific part, and the usual part
+subject2: The specific part, and the usual part
+
+Hi Professor {last},
+
+You probably get a lot of emails that could have been sent to anyone. Here is the part that could only be sent to you:
+
+paper> I found {paper}. {detail} {question}
+website> [Add two sentences about something specific on their website and what you'd ask about it.]
+
+And here is the part that every student writes: I'm a [year] [major] major, I'm interested in {topic}, and I'm looking for a research group. If the first part interested you more than the second, I'd be happy to talk.
+
+Best,
+[your name]
+
+=== data source question
+subject: Is the data behind "{title}" open to students?
+subject2: Do you have data a student could explore?
+
+Dear Professor {last},
+
+paper> Is the data or material behind {paper} something a student could look at? {detail}
+website> Does your group have data or material that a student could look at? [Add one sentence about the project it would come from.]
+
+I'd like to learn by handling the real thing. I'm a [year] [major] major interested in {topic}. Could I try a small analysis or exercise on my own and show you what I get, right or wrong?
+
+If that isn't possible, is there a public source you'd suggest I practice on?
+
+With thanks,
+[your name]
+
+=== interdisciplinary pair
+subject: Combining my major with {short_topic}
+subject2: Combining my major with {short_topic}
+
+Dear Professor {last},
+
+Two things I'd like to put together are what I study, [major], and what I keep wanting to know about, {topic}.
+
+paper> When I looked for someone at UCI who might see the connection, I found {paper}. {detail} Do you ever need someone who comes at a problem like this from another side?
+website> When I looked for someone at UCI who might see the connection, I found you. [Add one sentence about where their research and your major meet.] Do you ever need someone who comes at a problem from another side?
+
+I'm in my [year] year. I'd be glad to talk through whether the idea makes sense.
+
+All the best,
+[your name]
+
+=== second attempt
+subject: Checking in about undergraduate research
+subject2: Checking in about undergraduate research
+
+Dear Professor {last},
+
+I know you're busy, so I'll keep to what matters.
+
+I'm looking for a place in a group that studies {topic}. I'm [your name], a [year] [major] major. I can begin [your start date].
+
+paper> The specific reason I'm asking you is {paper}. {detail}
+website> The specific reason I'm asking you: [Add one sentence about their research.]
+
+If now is a bad time, tell me when a better one would be and I'll write again then.
+
+Thank you,
+[your name]
+
+=== field and outdoors
+subject: Would a student be useful on your next project?
+subject2: Would a student be useful on your next project?
+
+Hello Professor {last},
+
+When your next project starts, will there be work that nobody has been assigned yet? That's usually where a new student can help, and I'd like to be that student.
+
+paper> I hope to learn about {topic}. My search for it led to {paper}. {question}
+website> I hope to learn about {topic}. [Add one sentence about the project on their website you'd most like to see up close.]
+
+I'm [your name], [year], [major]. I'm glad to start with the least exciting part of the job.
+
+Thanks for reading,
+[your name]
+
+=== writes to understand impact
+subject: Why does "{title}" matter to you?
+subject2: What matters most to you in your research?
+
+Dear Professor {last},
+
+paper> If you had one minute to say why {paper} matters, what would you say? {detail} I'd like to hear it from the person who worked on it.
+website> If you had one minute to say why your current research matters, what would you say? [Add one sentence about the project you have in mind.] I'd like to hear it from the person who works on it.
+
+I'm asking because it would help me decide where to apply. I'm a [year] [major] major, and at the top of my list is {topic}.
+
+If your answer runs longer than a minute, I'll gladly come and listen to the rest.
+
+Sincerely,
+[your name]
+
+=== resume highlights
+subject: Undergraduate applicant for your group
+subject2: Undergraduate applicant for your group
+
+Dear Professor {last},
+
+I'd like to apply to work in your group as an undergraduate. The highlights of my resume are:
+
+1. [your strongest experience]
+2. [your most relevant class or project]
+3. [your most useful skill]
+
+paper> The highlight of my search was {paper}, which is close to what I hope to study: {topic}. {detail}
+website> What I hope to study is {topic}. [Add one sentence about how that fits their research.]
+
+I'll send the full resume if you'd like to see it. I'm a [year] [major] major.
+
+Respectfully yours,
+[your name]
+
+=== learning goal contract
+subject: Learning goals for a quarter in your group
+subject2: Learning goals for a quarter in your group
+
+Dear Professor {last},
+
+If I could spend one quarter in your group, I'd want to leave able to do three things: [your first goal], [your second goal], and explain {topic} without notes.
+
+paper> I picked your group because of {paper}. {detail}
+website> I picked your group because of its research. [Add one sentence about the part that fits your goals.]
+
+In return you'd have [your hours per week] of careful work from a [year] [major] major. Are those goals realistic, and would you want to help me reach them?
+
+Thank you,
+[your name]
+
+=== asks about unanswered email norms
+subject: How do students usually join your group?
+subject2: How do students usually join your group?
+
+Dear Professor {last},
+
+How do undergraduates usually join your group? It could be a form, an email to you or a talk with one of your students, and I'd rather ask than guess.
+
+paper> In case it matters for the answer: I'm a [year] [major] major, my interest is {topic}, and I found you through {paper}. {detail}
+website> In case it matters for the answer: I'm a [year] [major] major, and my interest is {topic}. [Add one sentence about the project you'd hope to join.]
+
+I'll follow whichever route you prefer.
+
+Best regards,
+[your name]
+
+=== puzzle
+subject: Something in "{title}" I keep wondering about
+subject2: Something about your research I'm wondering about
+
+Dear Professor {last},
+
+paper> Here is the puzzle I'd like your help with. It comes from {paper}. {detail} {question}
+website> Here is the puzzle I'd like your help with. [Add your question about something on their website.]
+
+I'm new enough to {topic} that the answer may be obvious to you. If it is, a pointer is plenty. If it isn't, I'd really like to talk.
+
+I'm [your name], [year], [major], and I'm hoping to find a group where questions like this are what people do all day.
+
+Yours sincerely,
+[your name]
+
+=== family or language background
+subject: Another point of view on {short_topic}
+subject2: Another point of view for your group
+
+Dear Professor {last},
+
+[Add one or two sentences about something in your background that gives you a different view of this topic.] It's the reason I pay attention to {topic}, and I think it could be useful in research.
+
+paper> I was glad to find that someone at UCI works on it: {paper}. {detail}
+website> I was glad to find your group at UCI. [Add one sentence about what they do on this topic.]
+
+I'm a [year] [major] major. Would you be interested in talking about where that point of view might help?
+
+With best wishes,
+[your name]
+
+=== ask for a tour
+subject: Could I see where your group works?
+subject2: Could I see where your group works?
+
+Hi Professor {last},
+
+Could I see the place where your research happens? A lab, an office with a whiteboard, a room full of computers: I'd like to know what it looks like before I decide what to do with the rest of my degree.
+
+paper> I'd be coming with a real interest. I want to learn about {topic}, and I found your group through {paper}. {detail}
+website> I'd be coming with a real interest. I want to learn about {topic}. [Add one sentence about what you'd most like to see.]
+
+I'm [your name], a [year] [major] major. Anyone in your group could show me around, and half an hour would be plenty.
+
+Thank you,
+[your name]
+
+=== goal then gap
+subject: The step between my classes and research
+subject2: The step between my classes and research
+
+Dear Professor {last},
+
+My classes have given me [relevant courses]. What they haven't given me is any idea of how someone goes from there to new results on {topic}.
+
+paper> The gap became clear when I found {paper}. {detail} {question}
+website> The gap became clear when I looked at your group's work. [Add one sentence about the project you were looking at.]
+
+I think the only way across is to work beside people who do this. I'm a [year] [major] major. Would you let me try?
+
+Sincerely,
+[your name]
+
+=== note for a student in the group
+subject: For whoever works with undergraduates in your group
+subject2: For whoever works with undergraduates in your group
+
+Dear Professor {last},
+
+If someone else handles undergraduates in your group, please feel free to forward this to them. Everything they need is below.
+
+Name: [your name]
+Standing: [year], [major]
+Interest: {topic}
+paper> Found the group through: {paper}
+website> Found the group through: [Add how you found them.]
+Can help with: [skills]
+Free: [your free times]
+
+I'd be glad to answer questions, fill in forms or come by.
+
+Thank you both,
+[your name]
+
+=== respond to a gap in website
+subject: Is your group taking students this year?
+subject2: Is your group taking students this year?
+
+Dear Professor {last},
+
+I don't know whether your group is taking undergraduates this year, so I thought I'd ask. If it isn't, please don't feel you have to read further.
+
+paper> If it is: I'm a [year] [major] major who wants to work on {topic}, and {paper} is the reason I hope you'll say yes. {detail} {question}
+website> If it is: I'm a [year] [major] major who wants to work on {topic}. [Add one sentence about the reason you hope they'll say yes.]
+
+I can send grades, a resume or a reference, and I can start [your start date].
+
+Thanks very much,
+[your name]
+
+=== big picture then small
+subject: From a big question to a small job
+subject2: From a big question to a small job
+
+Dear Professor {last},
+
+The big question I'd like to help answer is [your big question about this topic]. The small job I'm looking for is any part of that work an undergraduate can do well.
+
+paper> Between the two is {topic}, and that is where I found {paper}. {detail}
+website> Between the two is {topic}, and that is where your group comes in. [Add one sentence about their research on it.]
+
+I'm [your name], a [year] [major] major. What is the smallest useful thing I could do for your group this quarter?
+
+Best regards,
+[your name]
+
+=== writing and editing help
+subject: Help with writing, figures or references
+subject2: Help with writing, figures or references
+
+Hello Professor {last},
+
+If you have a manuscript, a talk or a grant on your desk, I could help with the parts that take patience: checking references, redrawing figures, proofreading. [Add one sentence about any writing or design you've done.]
+
+paper> I'd be learning about {topic} the whole time, which is what I'm after. I found your group through {paper}. {detail}
+website> I'd be learning about {topic} the whole time, which is what I'm after. [Add one sentence about the research you'd like to learn about this way.]
+
+I'm a [year] [major] major. Later I'd hope to move on to the research itself, once you've seen how I work.
+
+Sincerely,
+[your name]
+
+=== two paragraphs, no request
+subject: A note about "{title}"
+subject2: A note about your research
+
+Dear Professor {last},
+
+paper> No reply is needed to this. I'm a [year] [major] major, and while searching for {topic} I found {paper}. {detail} It was good to learn that this is being studied here at UCI.
+website> No reply is needed to this. I'm a [year] [major] major, and while searching for {topic} I found your page. [Add one sentence about what you liked.] It was good to learn that this is being studied here at UCI.
+
+If you ever do want an undergraduate in your group, or give a talk that is open to students, I'd be very happy to hear about it.
+
+Kind wishes,
+[your name]
+
+=== informational interview
+subject: Interview request from a UCI student
+subject2: Interview request from a UCI student
+
+Dear Professor {last},
+
+May I interview you? It would take fifteen minutes, and the questions are ones I'm asking for myself, not for a class:
+
+1. What do you know now about {topic} that surprised you?
+paper> 2. About {paper}: {question}
+website> 2. [Add your question about one of their projects.]
+3. What would you do first if you were an undergraduate again?
+
+I'm [your name], a [year] [major] major. I'd come prepared, and I'd also like to ask how students join your group.
+
+Thank you,
+[your name]
+
+=== news or everyday trigger
+subject: Something I noticed in {short_topic}
+subject2: Something I noticed in {short_topic}
+
+Hi Professor {last},
+
+[Add one or two sentences about something you saw, heard or read in the news that made you curious about this topic.] I wanted to know who studies this, so I searched UCI for {topic}.
+
+paper> That's how I came to {paper}. {detail} {question}
+website> That's how I came to your page. [Add one sentence about how their research connects to what you noticed.]
+
+My name is [your name], and I'm a [year] [major] major. I'd like to go from noticing things to studying them. Could your group use a student who's ready to start?
+
+Thanks,
+[your name]
+
+=== student who wants feedback on idea
+subject: Would this idea work?
+subject2: Would this idea work?
+
+Dear Professor {last},
+
+I have an idea I'd like to test on someone who will tell me if it's wrong: [Add your idea in one or two sentences.]
+
+paper> I'm bringing it to you because it's about {topic}, and so is {paper}. {detail} Has this already been tried?
+website> I'm bringing it to you because it's about {topic}. [Add one sentence about how it relates to their research.] Has this already been tried?
+
+I expect there's a reason it won't work, and I'd learn a lot from hearing it. If you'd rather point me at a better idea that your group is already working on, I'd be glad to help with that instead.
+
+[your name]
+[year], [major]
+
+=== paper first, person last
+subject: "{title}" and a request
+subject2: Your research and a request
+
+Dear Professor {last},
+
+paper> I'm starting with your work, not with me. A search turned up {paper}. {detail}
+website> [Add one sentence about the most interesting thing on their website.]
+
+paper> {question}
+website> [Add your question about it.]
+
+I'd like to spend part of my time at UCI on questions like that one. My interest is {topic}, and I'm asking whether your group has a place for a student who wants to learn.
+
+Introductions come last here, but they matter: I'm [your name], a [year] [major] major, and I've taken [relevant courses].
+
+Thank you,
+[your name]
+
+=== one real question only
+subject: How would a student start in {short_topic}?
+subject2: How would a student start in {short_topic}?
+
+Dear Professor {last},
+
+If one of your own students asked you how to start in {topic}, what would you tell them to do this month?
+
+paper> I ended up asking you because I found {paper}.
+website> [Add one sentence about why you're asking this professor.]
+
+Thank you for whatever you have time to write.
+
+[your name]
+[year], [major], UCI
+
+=== memo style
+subject: Undergraduate help for your group
+subject2: Undergraduate help for your group
+
+To: Professor {last}
+From: [your name], [year], [major]
+About: Joining your group
+
+Request. I'd like to work in your group a few hours each week.
+
+paper> Reason. I want to learn about {topic}, and I found {paper}. {detail}
+website> Reason. I want to learn about {topic}. [Add one sentence about how their research fits.]
+
+What I bring. [skills], plus coursework in [relevant courses].
+
+Decision needed. Whether a short meeting is worthwhile. I can come [your free times].
+
+=== if yes, if no
+subject: Undergraduate position: yes, no or later?
+subject2: Undergraduate position: yes, no or later?
+
+Dear Professor {last},
+
+Do you have a place for a [year] [major] major who wants to study {topic}?
+
+If yes, I'll send a resume and transcript the same day.
+
+If not this quarter, I'd like to know what would make me a stronger candidate for the next one.
+
+If never, I'd still be grateful for the name of a colleague.
+
+paper> What brought me to you was {paper}. {detail}
+website> [Add one sentence about what brought you to them.]
+
+Sincerely,
+[your name]
+
+=== wants to be corrected
+subject: Did I understand "{title}" correctly?
+subject2: Did I understand your research correctly?
+
+Dear Professor {last},
+
+Please correct me if I have this wrong.
+
+paper> I found {paper} while looking up {topic}. {detail} In my own words, I think that means: [Add one sentence in your own words.]
+website> I found your page while looking up {topic}. In my own words, I think your group is trying to [your one-line summary of their research].
+
+Is that close? I'm a [year] [major] major, and I'd like to know how well I understand the subject before I ask to help with it.
+
+Thanks in advance for the red ink,
+[your name]
+
+=== tools they use
+subject: What should I learn to be useful to your group?
+subject2: What should I learn to be useful to your group?
+
+Hello Professor {last},
+
+If I had ten free weekends, what should I learn so that I'd be useful to your group at the end of them? A programming language, a lab technique, a branch of math?
+
+paper> I'm asking with {topic} in mind, and with {paper} as the example of where I'd like to end up. {detail}
+website> I'm asking with {topic} in mind. [Add one sentence about the project of theirs you'd like to be ready for.]
+
+My starting point is [skills]. I'm [your name], a [year] [major] major. Name the thing, and I'll write again when I've learned it.
+
+Best,
+[your name]
+
+=== meets halfway
+subject: A small first step toward research
+subject2: A small first step toward research
+
+Dear Professor {last},
+
+Joining a research group is a big step for both sides, so I'd like to suggest a smaller one. Could I come to one meeting, help with one task or talk to one of your students, and then decide with you whether to go on?
+
+paper> The subject is {topic}. It's also how I found {paper}. {detail}
+website> The subject is {topic}. [Add one sentence about their work on it.]
+
+I'm a [year] [major] major, free [your free times].
+
+With thanks,
+[your name]
+
+=== what the group needs
+subject: What does your group need most right now?
+subject2: What does your group need most right now?
+
+Dear Professor {last},
+
+Most students write to say what they want. I'd like to ask what you need. Is it someone to run a repetitive measurement, tidy a spreadsheet, test some code, or simply keep the place in order?
+
+If any of that is something a [year] [major] major with [skills] could take off your hands, I'm interested.
+
+paper> What I'd get from it is a view of how research on {topic} is done. I first saw your name on {paper}. {detail}
+website> What I'd get from it is a view of how research on {topic} is done. [Add one sentence about where you first saw their name.]
+
+Yours,
+[your name]
+
+=== long quote short ask
+subject: From the abstract of "{title}"
+subject2: From your website
+
+Dear Professor {last},
+
+paper> This concerns {paper}.
+website> This concerns the research described on your website.
+
+paper> {detail}
+website> [Add one line from their website, in quotation marks.]
+
+paper> I'd like to understand what is behind that, and I'd like to learn {topic} from people who already do.
+website> I'd like to understand what is behind that line, and I'd like to learn {topic} from people who already do.
+
+Are you available for a short conversation?
+
+[your name]
+[year] year, [major]
+
+=== why UCI why you
+subject: Finding a place at UCI to learn about research
+subject2: Finding a place at UCI to learn about research
+
+Dear Professor {last},
+
+It took me a search to learn who does research on {topic} here on campus. I'd like to make use of that while I'm here.
+
+paper> Among the results was {paper}. {detail} {question}
+website> Your name was among the results. [Add one sentence about their research.]
+
+I'm [your name], a [year] [major] major. Would you be willing to tell me, by email or in person, what an undergraduate could do in your group?
+
+Best regards,
+[your name]
+
+=== checklist of readiness
+subject: Am I ready to join your group?
+subject2: Am I ready to join your group?
+
+Dear Professor {last},
+
+Before I apply anywhere, I'd like to check whether I'm ready. Here is where I am:
+
+Finished: [relevant courses]
+Comfortable with: [skills]
+Still learning: [your current weak spot]
+Free: [your hours per week]
+
+paper> And here is where I'd like to be: able to follow, and one day help with, work like {paper}. {detail}
+website> And here is where I'd like to be: able to help with your group's work. [Add one sentence about the project you mean.]
+
+What is missing from the first list? I'm a [year] [major] major interested in {topic}, and I'd rather fix it now than find out later.
+
+Thank you,
+[your name]
+
+=== polite and minimal
+subject: Undergraduate research inquiry
+subject2: Undergraduate research inquiry
+
+Dear Professor {last},
+
+paper> I hope this finds you well. I found {paper} and would like to learn more about research on {topic}.
+website> I hope this finds you well. I would like to learn more about research on {topic}, and I believe your group works in this area. [Add one sentence that shows why.]
+
+If you accept undergraduate students, may I send you my resume?
+
+Yours respectfully,
+[your name]
+[major], [year]
+
+=== explains the search
+subject: How I found your research
+subject2: How I found your research
+
+Dear Professor {last},
+
+You may wonder how a student you've never met came to write to you. I typed {topic} into a tool that searches UCI research, and your name came up.
+
+paper> It pointed to {paper}. {detail} {question}
+website> Then I looked at your website. [Add one sentence about what you saw.]
+
+A search can tell me what you've published, but not whether you'd want a [year] [major] major around. That part I have to ask. Would you?
+
+All the best,
+[your name]
+
+=== small claim big interest
+subject: Learning your field from the ground up
+subject2: Learning your field from the ground up
+
+Hi Professor {last},
+
+I want to learn {topic} from the ground up, including the boring parts.
+
+paper> I say that having seen only the polished end of it, in the abstract of {paper}. {detail} What did the unpolished end look like?
+website> I say that having seen only the polished end of it, on your website. [Add one sentence about the project you saw.] What does the unpolished end look like?
+
+If your group could use a [year] [major] major to share the boring parts with, I'd be glad to hear from you.
+
+Take care,
+[your name]
+
+=== group's undergraduates
+subject: What do undergraduates do in your group?
+subject2: What do undergraduates do in your group?
+
+Dear Professor {last},
+
+What did the last undergraduate in your group work on? And what would the next one do?
+
+I'm asking because I'd like to be the next one. I'm [your name], a [year] [major] major with experience in [skills].
+
+paper> My subject is {topic}, and the first thing of yours I found was {paper}. {detail}
+website> My subject is {topic}. [Add one sentence about the first project of theirs you noticed.]
+
+If it's easier to show me than to describe it, I can visit [your free times].
+
+Sincerely,
+[your name]
+
+=== after the quarter starts
+subject: Is there still space this quarter?
+subject2: Is there still space this quarter?
+
+Hello Professor {last},
+
+Is there still space for an undergraduate in your group this quarter? If the places are gone, could you put my name down for the next opening?
+
+paper> Name: [your name]. Year and major: [year], [major]. Subject: {topic}. Found you through: {paper}.
+website> Name: [your name]. Year and major: [year], [major]. Subject: {topic}. Found you through: [Add how you found them].
+
+paper> {detail} {question}
+website> [Add your question about something on their website.]
+
+Thank you,
+[your name]
+
+=== collaboration in the class
+subject: Bringing your research into my coursework
+subject2: Bringing your research into my coursework
+
+Dear Professor {last},
+
+When a class lets me choose my own project, I'd like to choose something that is real to somebody. Is there a question in {topic} that is small enough for a class project but still interesting to you?
+
+paper> I thought of asking you after I found {paper}. {detail}
+website> I thought of asking you because of your research. [Add one sentence about the part a class project could touch.]
+
+I'm a [year] [major] major. You'd get whatever I produce, and if it turns out well, I'd ask about continuing it in your group.
+
+Regards,
+[your name]
+
+=== limitations question
+subject: What "{title}" leaves open
+subject2: What your research leaves open
+
+Dear Professor {last},
+
+What would you do differently if you were starting the same project today?
+
+paper> The project I mean is {paper}. {detail}
+website> The project I mean is the one described on your website. [Add its name and one sentence about it.]
+
+I like asking about what didn't make it into the final version, since that seems to be where the next project comes from. My own interest is {topic}, and I'd be happy to be useful on that next project in any role that suits a [year] [major] major.
+
+Thank you,
+[your name]
+
+=== postcard
+subject: A short hello about research
+subject2: A short hello about research
+
+Hello Professor {last},
+
+paper> A search for {topic}. A result: {paper}. A question: {question}
+website> A search for {topic}. A result: your name. A question: [Add your question about something on their website.]
+
+And a hope: that you take undergraduates. I'm one, in my [year] year, majoring in [major].
+
+[your name]
+
+=== names the worry
+subject: Would an undergraduate slow your group down?
+subject2: Would an undergraduate slow your group down?
+
+Dear Professor {last},
+
+Training an undergraduate costs time that a busy group may not have. I'd like to be worth that time, so let me ask directly: what would have to be true for it to pay off?
+
+I can offer [your hours per week], for [your timeframe], and I already know [skills].
+
+paper> What I'm hoping to learn about is {topic}. I found you through {paper}. {detail}
+website> What I'm hoping to learn about is {topic}. [Add one sentence about how you found them.]
+
+If the sums work out for you, I'd be glad to meet.
+
+Sincerely,
+[your name], [year] [major] major
+
+=== reading together
+subject: Ten minutes on one figure
+subject2: Ten minutes on one figure
+
+Dear Professor {last},
+
+Could you walk me through one figure? Any one you like, for ten minutes.
+
+paper> I have {paper} in mind. {detail} I think I'd learn more from hearing you explain one picture than from an evening alone with the whole thing.
+website> I have your current project in mind. [Add its name.] I think I'd learn more from hearing you explain one picture than from an evening alone with a textbook.
+
+I'm [your name], a [year] [major] major, and I'm hoping to work on {topic} as an undergraduate. If the ten minutes go well, I'd like to ask about that too.
+
+Thank you,
+[your name]
+
+=== mutual fit interview
+subject: Three things about me, three questions for you
+subject2: Three things about me, three questions for you
+
+Dear Professor {last},
+
+Three things about me:
+- I'm a [year] [major] major.
+- I'm interested in {topic}.
+- [Add one thing they wouldn't learn from your transcript.]
+
+Three questions for you:
+- Do you have room for an undergraduate?
+- How much time would you expect each week?
+paper> - About {paper}: {question}
+website> - [Add your question about something on their website.]
+
+I'm happy to trade answers in person if that's easier.
+
+Best,
+[your name]
+
+=== gratitude for any answer
+subject: A request, and an easy way out
+subject2: A request, and an easy way out
+
+Dear Professor {last},
+
+I'll put the easy way out first: if you're not taking students, there's no need to answer, and I won't write again.
+
+paper> Still here? Then I'd like to tell you why I'm asking. I'm interested in {topic}, and I found {paper}. {detail} {question}
+website> Still here? Then I'd like to tell you why I'm asking. I'm interested in {topic}. [Add two sentences about what in their research you'd like to be part of.]
+
+I'm a [year] [major] major, and I could start with something small as early as [your start date].
+
+Thank you,
+[your name]
+
+=== skill to be taught
+subject: One skill I'd like to learn in your group
+subject2: One skill I'd like to learn in your group
+
+Hello Professor {last},
+
+There is one skill I'd really like to learn, and I can't learn it alone: [your target skill]. Does someone in your group have it, and would they let me learn by helping?
+
+paper> I'd put it to use on {topic}. That's the interest that led me to {paper}. {detail}
+website> I'd put it to use on {topic}. [Add one sentence about where that skill shows up in their research.]
+
+I'm [your name], a [year] [major] major. In exchange I can offer [skills] and steady hours.
+
+Many thanks,
+[your name]
+
+=== student asks for assignment
+subject: Homework, if you'd like to give me some
+subject2: Homework, if you'd like to give me some
+
+Dear Professor {last},
+
+Would you give me some homework? One article, one dataset or one problem related to {topic}. I'll come back in two weeks with what I understood and what I didn't, and you can decide whether it's worth continuing.
+
+paper> If you'd like a place to start, I found {paper}. {detail}
+website> If you'd like a place to start: [Add one sentence about the project of theirs that interests you most.]
+
+I'm a [year] [major] major. My aim is to earn a place in a research group, and this seems like a fair way to try.
+
+Yours,
+[your name]
+
+=== specific role
+subject: Do you need an undergraduate research assistant?
+subject2: Do you need an undergraduate research assistant?
+
+Dear Professor {last},
+
+I'm applying to be an undergraduate research assistant, whether or not a position has been posted.
+
+Qualifications: [your two strongest qualifications].
+Commitment: [your hours per week] through [your end date].
+References: [your references].
+
+paper> Of the research on {topic} that I found at UCI, I was most interested in {paper}. {detail}
+website> The research I hope to assist with: [Add one sentence about a project on their website]. It fits my interest in {topic}.
+
+Please let me know if there is a formal process I should follow. I'm a [year] [major] major and can meet at your convenience.
+
+Sincerely,
+[your name]
+
+=== starts from uncertainty
+subject: Do I have the right name for your field?
+subject2: Do I have the right name for your field?
+
+Hello Professor {last},
+
+I'm not sure I'm using the right words, so tell me if I'm not. What I'm curious about is {topic}. What do people in the field call it, and what should I be searching for?
+
+paper> The closest thing I found at UCI is {paper}. {detail} Is that the same subject, or a neighbor of it?
+website> The closest thing I found at UCI is your group. [Add one sentence about their research.] Is that the same subject, or a neighbor of it?
+
+I'm a [year] [major] major. Once I know what to call it, I'd like to help someone study it, and I hope that might be you.
+
+Thank you,
+[your name]
+
+=== recent graduate student contact
+subject: A student perspective on your group
+subject2: A student perspective on your group
+
+Dear Professor {last},
+
+Would you mind if I wrote to one or two of your current students? I'd like to ask what they do and what they wish they'd known at the start, and it seemed right to ask you first.
+
+paper> My reason is {topic}. It led me to {paper}, and I'd like to know what working on something like that involves. {detail}
+website> My reason is {topic}. [Add one sentence about the research you'd ask them about.]
+
+I'm [your name], a [year] [major] major, and I'm hoping to join a group like yours. If there's one person in particular I should write to, please tell me who.
+
+With appreciation,
+[your name]
+
+=== direct pitch
+subject: Four hours, one afternoon, no obligation
+subject2: Four hours, one afternoon, no obligation
+
+Professor {last},
+
+Give me one afternoon and whatever needs doing. At the end of it you'll know whether I'm any use, and I'll know whether I want to come back.
+
+I'm [your name]. I study [major], I'm a [year], and I can use [skills].
+
+paper> Why your group: {topic}, and in particular {paper}. {detail}
+website> Why your group: {topic}. [Add one sentence about the research in particular.]
+
+Any afternoon but [your busy days] works.
+
+Thanks,
+[your name]
+
+=== the student as reader
+subject: A reader's question about "{title}"
+subject2: A visitor's question about your website
+
+Dear Professor {last},
+
+paper> Who did you have in mind when you wrote {paper}? {detail} I'm wondering how much background a newcomer needs before the full text makes sense.
+website> Who did you have in mind when you wrote the research page on your website? [Add one sentence about the part you liked or got stuck on.]
+
+I'm a newcomer to {topic}: a [year] [major] major with [relevant courses] and plenty of questions. If you ever want to test an explanation on someone who doesn't already know the answer, I volunteer, and I'd like to volunteer for research as well.
+
+Best wishes,
+[your name]
+
+=== numbers
+subject: One student, a few hours a week
+subject2: One student, a few hours a week
+
+Dear Professor {last},
+
+1 student: [your name], [year], [major].
+[your hours per week]: what I can give, every week this quarter.
+2 things I know: [your two best skills].
+1 thing I want to learn: {topic}.
+
+paper> And 1 reason I'm writing to you: {paper}. {detail}
+website> And 1 reason I'm writing to you: [Add it in one sentence.]
+
+0 obligation to answer, but I'd be delighted if you did.
+
+[your name]
+
+=== meets the department
+subject: Undergraduates and research in your department
+subject2: Undergraduates and research in your department
+
+Dear Professor {last},
+
+How do most undergraduates in your department find a research group? I'd like to do it properly, and I don't want to skip a step that everyone else knows about.
+
+paper> While I was looking on my own, I found {paper}. {detail} Since {topic} is what I want to work on, I thought I might as well ask someone who works on it.
+website> While I was looking on my own, I found your page. [Add one sentence about it.] Since {topic} is what I want to work on, I thought I might as well ask someone in the field.
+
+And if the answer turns out to be "just email the professor", then please count this as that email. I'm a [year] [major] major, and I'd like to join your group.
+
+Thank you,
+[your name]

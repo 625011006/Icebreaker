@@ -2,8 +2,10 @@
 
     from backend.draft.email_draft import draft_email
     draft_email(match, "dark matter")  # match comes from backend.match.engine
+    random_drafts(match, "dark matter", 10)  # the same facts in 10 random formats
 
-Nothing here calls an AI or the network. Every claim about the paper is copied
+Nothing here calls an AI or the network, so a draft costs nothing. The wording comes
+from the formats in formats.txt. Every claim about the paper is copied
 from its abstract. When no sentence is safe to copy, the draft says less instead
 of guessing. Nothing is sent: the student edits the draft and sends it themselves.
 """
@@ -11,9 +13,11 @@ of guessing. Nothing is sent: the student edits the draft and sends it themselve
 from __future__ import annotations
 
 import html
+import random
 import re
 from dataclasses import dataclass
 
+from backend.draft.formats import FORMATS
 from backend.match.engine import Match, Meanings, mentioned, words
 from backend.match.profile import build_documents, paper_text
 
@@ -44,13 +48,43 @@ OPEN_PROBLEM = re.compile(
     r"uncertain|debated|unresolved|a challenge)|(?:poorly|not (?:well|fully)) understood)\b",
     re.IGNORECASE)
 NEXT_QUESTION = "What do you see as the biggest open question that follows from this work?"
+# Each format always uses the same wording from these lists. The first is the classic.
+NEXT_QUESTIONS = (
+    NEXT_QUESTION,
+    "What would you want to find out next?",
+    "Which part of this turned out to be the hardest?",
+    "Has anything you've learned since then changed the picture?",
+    "What would it take to go one step further?",
+)
+FINDINGS = (
+    "In it, {who} {verb} that {claim}",
+    "According to the abstract, {who} {verb} that {claim}",
+    "The part of the abstract I noticed first is that {who} {verb} that {claim}",
+    "The abstract says that {who} {verb} that {claim}",
+)
+QUOTES = (
+    "One line in the abstract stood out to me: \"{line}\"",
+    "The abstract puts it this way: \"{line}\"",
+    "This is the line in the abstract that made me curious: \"{line}\"",
+    "I'd like to understand this line from the abstract better: \"{line}\"",
+)
+PROBLEMS = (
+    "The abstract points to an open problem: \"{line}\"",
+    "The abstract names something that isn't settled yet: \"{line}\"",
+    "What caught my attention is a gap the abstract mentions: \"{line}\"",
+)
 PROBLEM_QUESTION = "How close is the field to answering that now?"
 LEAD_IN = re.compile(
     r"^(?:i(?:'m|’m| am) interested in|i (?:want|would like|hope) to "
     r"(?:work on|study|research|learn about|do research (?:in|on)))\s+", re.IGNORECASE)
 
+# An interest typed as a question or sentence: "how do cells divide".
+SPOKEN = re.compile(r"(?:how|why|what|when|where|which|who|do|does|is|are|can|i|i'm|i’m)\b",
+                    re.IGNORECASE)
+
 # The blanks this module leaves for the student. Listed by their first word, because
-# paper titles have brackets too, such as "[2+2] cycloaddition".
+# paper titles have brackets too, such as "[2+2] cycloaddition". The website looks for
+# the same words, in frontend/src/components/draft-editor.tsx.
 BLANK = re.compile(r"\[(?:your|year|major|relevant|skills|Add)\b[^\]]*\]")
 
 
@@ -90,13 +124,16 @@ def sentences(abstract: str | None) -> list[str]:
             and not re.search(r"\bthat (?:this|these|it|they|such)\b", p)]
 
 
-def paper_detail(paper: dict, meanings: Meanings) -> tuple[str, str]:
+def paper_detail(paper: dict, meanings: Meanings, wording: int = 0) -> tuple[str, str]:
     """(sentence about the paper, question to ask), or ("", ...) if unsure.
+
+    `wording` picks how the sentence is introduced, not what it says.
 
     Prefers what the paper found, then what it did, then a problem it names.
     Within each kind, the sentence sharing most words with the interest wins.
     """
     options = sentences(paper.get("abstract"))
+    question = NEXT_QUESTIONS[wording % len(NEXT_QUESTIONS)]
 
     def best(kind: re.Pattern) -> str:
         return max((s for s in options if kind.search(s)), default="",
@@ -108,14 +145,15 @@ def paper_detail(paper: dict, meanings: Meanings) -> tuple[str, str]:
         # A claim that says "we" or "our" again reads oddly when retold.
         if not re.search(r"\b(?:we|our|us)\b", claim, re.IGNORECASE):
             who = "you" if paper.get("author_count") == 1 else "you and your coauthors"
-            return f"In it, {who} {verb.lower()} that {claim}", NEXT_QUESTION
+            return FINDINGS[wording % len(FINDINGS)].format(
+                who=who, verb=verb.lower(), claim=claim), question
     line = finding or best(CONTRIBUTION) or best(RESULT)
     if line:
-        return f"One line in the abstract stood out to me: \"{line}\"", NEXT_QUESTION
+        return QUOTES[wording % len(QUOTES)].format(line=line), question
     problem = best(OPEN_PROBLEM)
     if problem:
-        return f"The abstract points to an open problem: \"{problem}\"", PROBLEM_QUESTION
-    return "", NEXT_QUESTION
+        return PROBLEMS[wording % len(PROBLEMS)].format(line=problem), PROBLEM_QUESTION
+    return "", question
 
 
 def suggested_question(prof: dict, paper: dict) -> str:
@@ -149,37 +187,37 @@ def pick_paper(papers: list[dict], meanings: Meanings) -> dict | None:
                key=lambda p: len(mentioned(meanings, paper_text(p))))
 
 
-def draft_email(match: Match, interest: str) -> Draft:
+def short_topic(topic: str) -> str:
+    """The interest for a subject line, or "your field" when it wouldn't read well."""
+    if not topic or len(topic) > 50 or SPOKEN.match(topic):
+        return "your field"
+    return topic
+
+
+def _write(match: Match, interest: str, numbers: list[int]) -> list[Draft]:
+    """One draft for each format number. They share the paper and the facts."""
     prof = match.professor
     # Every paper is scored with the department's name, so "cells" finds all of Cell
     # Biology's. The best five can then be ones that never mention it.
     paper = (pick_paper(match.matched_papers, match.meanings)
              or pick_paper([p for _, p in build_documents(prof) if p], match.meanings))
-    topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ") or "[your research interest]"
-    last = prof.get("last_name") or match.name.split()[-1]
-    intro = "My name is [your name], and I'm a [year] [major] major at UCI. "
+    topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ")
+    slots = {"last": prof.get("last_name") or match.name.split()[-1],
+             # In quotes, "I'm interested in how do cells divide" reads well enough.
+             "topic": (f'"{topic}"' if SPOKEN.match(topic) else topic)
+             or "[your research interest]",
+             "short_topic": short_topic(topic)}
 
     if paper:
         title = clean(paper.get("title")).rstrip(".")
         year = f" ({paper['year']})" if paper.get("year") else ""
-        yours = "your paper" if paper.get("led_by_professor") else "a paper you co-wrote,"
-        subject = f"Question about \"{title}\""
-        detail, question = paper_detail(paper, match.meanings)
-        question = suggested_question(prof, paper) or question
-        about = (f"{intro}I'm interested in {topic}, and while looking for "
-                 f"related UCI research I found {yours} \"{title}\"{year}.\n\n"
-                 + (f"{detail} " if detail else
-                    "[Add one sentence about what caught your eye in the paper.] ")
-                 + question)
+        yours = "your paper" if paper.get("led_by_professor") else "your co-authored paper"
+        slots |= {"title": title, "paper": f"{yours} \"{title}\"{year}"}
         warning = loose_match_warning(paper, match.meanings)
         if re.search(r"[\\$]", title):
             warning = (warning + " The title contains formula code. Copy the title "
                        "from the paper's own page.").strip()
     else:
-        subject = "Undergraduate interested in your research"
-        about = (f"{intro}I'm interested in {topic}, and I'm looking for UCI "
-                 f"faculty who work on it.\n\n"
-                 "[Add one sentence about something specific on their website.]")
         has_papers = any(paper for _, paper in build_documents(prof))
         if not has_papers:
             warning = ("We have no confirmed papers for this professor. Look at their "
@@ -191,9 +229,28 @@ def draft_email(match: Match, interest: str) -> Draft:
             warning = ("This draft isn't about a paper yet. Say what you want to "
                        "research first, and it will use a paper that matches.")
 
-    body = (f"Dear Professor {last},\n\n{about}\n\n"
-            "I've taken [relevant courses] and have experience with [skills]. "
-            "Would you be open to a short meeting about whether I could help with "
-            "your group's work? I'm happy to start with reading or small tasks.\n\n"
-            "Thank you for your time,\n[your name]")
-    return Draft(match.email, subject, body, paper, warning)
+    drafts = []
+    for number in numbers:
+        style = FORMATS[number]
+        if paper:
+            detail, question = paper_detail(paper, match.meanings, number)
+            # "How close is the field to answering that?" needs the problem before it.
+            if question == PROBLEM_QUESTION and "{detail}" not in "".join(style.lines):
+                question = NEXT_QUESTIONS[number % len(NEXT_QUESTIONS)]
+            slots |= {
+                "detail": detail or
+                "[Add one sentence about what caught your eye in the paper.]",
+                "question": suggested_question(prof, paper) or question}
+        subject, body = style.fill(slots, about_paper=bool(paper))
+        drafts.append(Draft(match.email, subject, body, paper, warning))
+    return drafts
+
+
+def draft_email(match: Match, interest: str, number: int = 0) -> Draft:
+    """The draft in one format. Number 0 is the classic one."""
+    return _write(match, interest, [number])[0]
+
+
+def random_drafts(match: Match, interest: str, count: int) -> list[Draft]:
+    """Drafts in `count` different formats, picked at random."""
+    return _write(match, interest, random.sample(range(len(FORMATS)), count))
