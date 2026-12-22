@@ -6,26 +6,23 @@ from __future__ import annotations
 # stranger's paper, so its paper text must never be indexed.
 TRUSTED = {"high", "medium"}
 
-TOPIC_WEIGHT = 3
 TITLE_WEIGHT = 2
 
 
 def build_profile(prof: dict) -> str:
     """One weighted text document per professor.
 
-    Topics and paper title are the highest-signal fields, so they are repeated.
-    Repetition happens on lists, not strings: "deep learning" * 2 would give
+    Every paper in the row counts the same, so the index deepens by itself if the
+    enrichment step keeps more of them. Titles say most per word, so they are
+    repeated. Repetition happens on lists, not strings: "deep learning" * 2 would give
     "deep learningdeep learning" and invent the word "learningdeep".
     """
     parts = [prof.get("name"), prof.get("department")]
     if prof.get("confidence") in TRUSTED:
-        notable = prof.get("notable") or {}
         summary = prof.get("summary") or {}
-        parts += (notable.get("topics") or []) * TOPIC_WEIGHT
-        parts += [notable.get("title")] * TITLE_WEIGHT
-        parts += [
-            summary.get("research_summary"),
-            summary.get("notable_finding"),
-            notable.get("abstract"),
-        ]
+        parts += prof.get("research_topics") or []
+        for paper in prof.get("papers") or []:
+            parts += [paper.get("title")] * TITLE_WEIGHT
+            parts.append(paper.get("abstract"))
+        parts += [summary.get("research_summary"), summary.get("notable_finding")]
     return " ".join(p for p in parts if p)

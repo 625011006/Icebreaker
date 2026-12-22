@@ -14,33 +14,31 @@ from ..eval import GOLDEN, evaluate
 from ..profile import build_profile
 
 
-def prof(name, confidence="high", **notable):
-    return {"name": name, "email": "x@uci.edu", "department": "Mathematics",
-            "confidence": confidence, "notable": notable or None}
+def prof(name, confidence="high", topics=(), papers=()):
+    return {"name": name, "email": "", "department": "Mathematics",
+            "confidence": confidence, "research_topics": list(topics),
+            "papers": [{"title": t, "abstract": a} for t, a in papers]}
 
 
-ADA = prof("Ada One", title="Sparse graphs", topics=["Graph Theory", "Deep Learning"],
-           abstract="We study graphs.")
-BEN = prof("Ben Two", title="Coral reefs", topics=["Marine Ecology"],
-           abstract="Reefs are warming.")
+ADA = prof("Ada One", topics=["Graph Theory", "Deep Learning"],
+           papers=[("Sparse graphs", "We study trees."), ("Knots", "Braids, but bigger.")])
+BEN = prof("Ben Two", topics=["Marine Ecology"], papers=[("Coral reefs", "Reefs warm.")])
 
 
 class ProfileTest(unittest.TestCase):
     def test_repeated_fields_do_not_glue_words(self):
-        words = tokenize(build_profile(ADA))
-        self.assertEqual(words.count("learning"), 3)
-        self.assertEqual(words.count("graph"), 3)
-        self.assertEqual(words.count("sparse"), 2)
-        self.assertNotIn("learninggraph", words)
-        self.assertNotIn("graphssparse", words)
+        self.assertEqual(build_profile(ADA).split(), (
+            "Ada One Mathematics Graph Theory Deep Learning "
+            "Sparse graphs Sparse graphs We study trees. "
+            "Knots Knots Braids, but bigger.").split())
 
     def test_unconfirmed_identity_hides_paper_text(self):
         for confidence in ("low", "none", "error", None):
-            p = prof("Cy Three", confidence, title="Heart surgery", topics=["Medicine"])
+            p = prof("Cy Three", confidence, ["Medicine"], [("Heart surgery", "Valves.")])
             self.assertEqual(build_profile(p), "Cy Three Mathematics")
 
     def test_missing_fields(self):
-        p = prof("Di Four", title=None, topics=[None], abstract="")
+        p = prof("Di Four", topics=[None], papers=[(None, "")])
         self.assertEqual(build_profile(p), "Di Four Mathematics")
 
 
@@ -50,6 +48,16 @@ class MatcherTest(unittest.TestCase):
         self.assertEqual([x.name for x in m], ["Ada One"])
         self.assertEqual(m[0].matched_terms, ["deep", "learning", "graphs"])
         self.assertIs(m[0].professor, ADA)
+
+    def test_every_paper_counts(self):
+        self.assertEqual([x.name for x in Matcher([BEN, ADA]).match("braids")], ["Ada One"])
+
+    def test_filler_words_do_not_match(self):
+        self.assertEqual(Matcher([ADA]).match("but we"), [])
+
+    def test_plurals(self):
+        self.assertEqual(tokenize("neutrinos galaxies physics glass analysis"),
+                         ["neutrino", "galaxy", "physics", "glass", "analysis"])
 
     def test_no_match_and_empty_inputs(self):
         self.assertEqual(Matcher([ADA]).match("volcanoes"), [])

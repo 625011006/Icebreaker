@@ -253,6 +253,8 @@ Re-run the eval. Keep the hybrid only if the number moves.
 
 This is a pipeline change, not a matcher change, but it will move the eval more than any algorithm swap: today each professor is represented by **one** paper's title + ≤3 topics + ≤900-char abstract. A professor with 200 papers gets matched on one. The enrichment step already fetches each resolved author's top-25 works and author-level topics — persist the top 5 titles and the full author topic list into the enriched JSON, and the profile document gets 5× richer for zero extra API calls. Do this after the baseline exists so the eval can prove the gain.
 
+**Status (Dec 2026): done with five papers, and it was not enough.** The enriched JSON now has `papers` (top five, with abstracts) and `research_topics`, and the engine indexes both. On the 21 golden queries, Recall@5 went from 0.67 to 0.62 and coverage (the share of expected professors found) from 0.34 to 0.49. A trial on every usable paper already downloaded (about 4,600), scoring each paper separately and summing each professor's best five, reached Recall@5 0.86 and coverage 0.63. That is the next step to try before embeddings.
+
 ## Pitfalls (learned from this repo, not generic)
 
 - **Never call OpenAlex at query time.** The demo currently does; that pattern must not survive into the product. Rate limits are already the pipeline's scarcest resource.
