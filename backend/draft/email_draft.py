@@ -201,7 +201,8 @@ def _write(match: Match, interest: str, numbers: list[int]) -> list[Draft]:
     # Biology's. The best five can then be ones that never mention it.
     paper = (pick_paper(match.matched_papers, match.meanings)
              or pick_paper([p for _, p in build_documents(prof) if p], match.meanings))
-    topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ")
+    # For a list, write about the one topic this professor fits, not all of them.
+    topic = LEAD_IN.sub("", (match.topic or interest).strip()).rstrip(".!? ")
     slots = {"last": prof.get("last_name") or match.name.split()[-1],
              # In quotes, "I'm interested in how do cells divide" reads well enough.
              "topic": (f'"{topic}"' if SPOKEN.match(topic) else topic)

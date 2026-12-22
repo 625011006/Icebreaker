@@ -46,6 +46,15 @@ class SiteTest(unittest.TestCase):
         self.assertIn("Melting Glaciers", draft["body"])
         self.assertEqual(draft["warning"], "")
 
+    def test_marks_what_an_abbreviation_stands_for(self):
+        site = Site([prof("Ada One", paper("Learning to use machine learning"))])
+        match = site.search("ML")["matches"][0]
+        self.assertEqual(match["matched_terms"], ["machine learning"])
+        self.assertIn({"text": "machine learning", "hit": True}, match["papers"][0]["title"])
+        memory = Site([prof("Ben Two", paper("Learning in mice", "Machine learning."))])
+        title = memory.search("ML")["matches"][0]["papers"][0]["title"]
+        self.assertEqual(title, [{"text": "Learning in mice", "hit": False}])
+
     def test_marks_a_phrase_as_one_piece(self):
         self.assertEqual(highlight("Cold dark matter", {"dark", "matter"}), [
             {"text": "Cold ", "hit": False}, {"text": "dark matter", "hit": True}])

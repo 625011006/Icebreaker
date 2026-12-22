@@ -12,7 +12,7 @@ import math
 import re
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from os.path import commonprefix
 from pathlib import Path
 
@@ -33,6 +33,20 @@ STOP = set("""
     did have has had having can could will would shall should may might must
     research want interested
 """.split())
+
+
+# Papers spell these out, and use the letters for other things: "mL" is a volume and
+# "ML" a single layer of atoms. So the letters stand for these phrases, and the
+# phrase of a narrower or wider field counts for less.
+ABBREVIATIONS = {
+    "ai": {"artificial intelligence": 1.0, "machine learning": 0.7, "deep learning": 0.7},
+    "ml": {"machine learning": 1.0},
+    "llm": {"large language model": 1.0},
+    "nlp": {"natural language processing": 1.0},
+}
+PHRASES = {phrase for phrases in ABBREVIATIONS.values() for phrase in phrases}
+
+SEPARATOR = re.compile(r"[,;\n]")
 
 
 def singular(word: str) -> str:
@@ -63,6 +77,32 @@ def tokenize(text: str) -> list[str]:
     return [singular(w) for w in words(text)]
 
 
+def count_terms(tokens: list[str]) -> Counter:
+    """How often a text has each word, and each phrase an abbreviation stands for."""
+    counts = Counter(tokens)
+    text = f" {' '.join(tokens)} "
+    for phrase in PHRASES:
+        if n := text.count(f" {phrase} "):
+            counts[phrase] = n
+    return counts
+
+
+def split_topics(interest: str) -> list[str]:
+    """The topics of a list like "AI, stock market and geopolitics", else [].
+
+    Only commas, semicolons or new lines make a list, and only if nothing in it is
+    a filler word: "how animals run, jump and swim" is one interest.
+    """
+    if not SEPARATOR.search(interest):
+        return []
+    parts = [p for piece in SEPARATOR.split(interest)
+             for p in re.split(r"\band\b|&", piece, flags=re.IGNORECASE)]
+    topics = list(dict.fromkeys(p.strip(" .!?") for p in parts if p.strip(" .!?")))
+    if len(topics) < 2 or any(len(words(t)) != len(t.split()) for t in topics):
+        return []
+    return topics
+
+
 def same_word(a: str, b: str) -> bool:
     """Whether two related words are forms of one: melt and melting, math and
     mathematics. Being related matters: "form" and "former" pass here too."""
@@ -77,7 +117,7 @@ Meanings = dict[str, dict[str, tuple[str, float]]]
 
 def mentioned(meanings: Meanings, text: str) -> list[str]:
     """The word the text has for each one asked: the student's own if it can be."""
-    return _found(meanings, set(tokenize(text)))
+    return _found(meanings, set(count_terms(tokenize(text))))
 
 
 def _found(meanings: Meanings, terms: set[str]) -> list[str]:
@@ -100,6 +140,7 @@ class Match:
     matched_papers: list[dict] = field(repr=False)  # up to BEST_PAPERS, best first
     professor: dict = field(repr=False)
     meanings: Meanings = field(repr=False)
+    topic: str = ""  # the one of the student's listed topics that this match is about
 
 
 class Matcher:
@@ -113,6 +154,9 @@ class Matcher:
     Words that only have a close meaning, as "veggies" and "vegetables", stand in when
     no paper has the student's word. Used for every word, they buried the exact
     matches as often as they helped. See docs/MATCHING_ENGINE.md.
+
+    Topics in a list are scored on their own, so that the best people for each come
+    first. Added up, a topic with common words or many papers hid the others.
     """
 
     K1, B = 1.5, 0.75
@@ -120,18 +164,23 @@ class Matcher:
     # A related word counts for its similarity to this power, so 0.8 counts for
     # about two thirds of the real word.
     CLOSENESS = 2
+    # What a second topic of a list adds. Enough to break ties, not to outrank the
+    # best person for another topic.
+    OTHER_TOPICS = 0.1
 
     def __init__(self, professors: list[dict], related: dict[str, str] | None = None):
         self.professors = professors
         self.related = related or {}
         self.docs = []  # (professor, paper or None, length)
+        self.texts = []  # each document's words in order, to look for phrases
         self.index: dict[str, list[tuple[int, int]]] = {}  # term -> (doc number, count)
         for prof in professors:
             for text, paper in build_documents(prof):
                 tokens = tokenize(text)
-                for term, n in Counter(tokens).items():
+                for term, n in count_terms(tokens).items():
                     self.index.setdefault(term, []).append((len(self.docs), n))
                 self.docs.append((prof, paper, len(tokens)))
+                self.texts.append(f" {' '.join(tokens)} ")
         self.avgdl = sum(d[2] for d in self.docs) / max(len(self.docs), 1)
         # Someone's name has no related words: "James" must not find every John,
         # nor "trees" Professor Wood.
@@ -150,6 +199,10 @@ class Matcher:
         found = {}
         for term, word in {singular(w): w for w in words(interest)}.items():
             found[word] = {term: (word, 1.0)}
+            if term in ABBREVIATIONS:
+                found[word] = {phrase: (phrase, weight)
+                               for phrase, weight in ABBREVIATIONS[term].items()}
+                continue
             if term in self.names:
                 continue
             for other, similarity in related_words(self.related, word):
@@ -197,13 +250,52 @@ class Matcher:
         rest.sort(key=lambda m: (_last_name(m.professor).casefold(), m.name.casefold()))
         return matched + rest
 
+    def _is_phrase(self, topic: str) -> bool:
+        """Whether some paper uses the topic as a phrase, as with "stock market"."""
+        tokens = tokenize(topic)
+        phrase = f" {' '.join(tokens)} "
+        return len(tokens) > 1 and any(phrase in text for text in self.texts)
+
     def _score(self, interest: str) -> dict[int, Match]:
-        """A Match for each professor with a word of the interest, or a related one."""
+        """A Match for each professor who fits the interest, or one topic of a list."""
+        results = []
+        for topic in split_topics(interest):
+            # Half of "agentic coding" would find DNA coding, so a topic needs all
+            # of its words known.
+            known = all(any(t in self.index for t in terms)
+                        for terms in self.meanings(topic).values())
+            matches = self._score_topic(topic) if known else {}
+            if matches:
+                results.append((topic, matches))
+        if not results:
+            return self._score_topic(interest)
+
+        # Scores of different topics aren't comparable, so each is taken as a share
+        # of the topic's best.
+        shares: dict[int, list[tuple[float, str, Match]]] = {}
+        for topic, matches in results:
+            top = max(m.score for m in matches.values())
+            for key, match in matches.items():
+                shares.setdefault(key, []).append((match.score / top, topic, match))
+        combined = {}
+        for key, found in shares.items():
+            best, topic, match = max(found, key=lambda f: f[0])
+            others = sum(share for share, _, _ in found) - best
+            combined[key] = replace(match, score=best + self.OTHER_TOPICS * others,
+                                    topic=topic)
+        return combined
+
+    def _score_topic(self, interest: str) -> dict[int, Match]:
+        """A Match for each professor with a word of the interest, or a related one.
+
+        If papers use the whole interest as a phrase, one with only some of its
+        words is about something else: carbon stocks aren't the stock market.
+        """
         scores: dict[int, float] = Counter()  # doc number -> score
         hits: dict[int, set[str]] = {}  # doc number -> terms
         meanings = self.meanings(interest)
         for word, terms in meanings.items():
-            own = dict(self.index.get(singular(word), ()))
+            own = dict(self.index.get(singular(word), ()) if singular(word) in terms else ())
             counts: dict[int, float] = Counter()
             for term, (_, weight) in terms.items():
                 for doc, n in self.index.get(term, ()):
@@ -218,6 +310,9 @@ class Matcher:
                 scores[doc] += max(own_idf * self._weigh(own.get(doc, 0), doc),
                                    any_idf * self._weigh(n, doc))
 
+        if self._is_phrase(interest):
+            scores = {doc: score for doc, score in scores.items()
+                      if all(hits[doc] & terms.keys() for terms in meanings.values())}
         by_prof: dict[int, list[int]] = {}
         for doc in scores:
             by_prof.setdefault(id(self.docs[doc][0]), []).append(doc)
