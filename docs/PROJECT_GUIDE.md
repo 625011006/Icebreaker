@@ -20,13 +20,14 @@ This file is the practical "how it works and how to run it" companion.
 ## Current status (honest)
 
 Working today:
-- Roster for the School of Physical Sciences: 241 real faculty (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
-- Research enrichment from OpenAlex: 102 professors matched at high confidence with a real notable paper and abstract.
+- Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
+- Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and a drafted email.
 
 Not built yet:
 - The other ~13 UCI schools (only Physical Sciences has a roster adapter so far).
-- The remaining ~133 professors whose OpenAlex match did not complete (mostly recoverable, blocked only by rate limits - see Known issues).
+- The last 5 professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
+  We found no author we could confirm is them.
 - AI-written summaries (the summary/question generator - needs an Anthropic API key).
 - A real database, a website, and in-app sending.
 
@@ -48,12 +49,14 @@ So we stitch together two free public sources and join them on the professor's n
    For each professor we look up their papers, abstracts, and research topics, and pick one notable paper.
 
 3. We join the two on name, then attach a confidence flag.
-   We only trust a match when the professor's UCI affiliation is confirmed in OpenAlex and there is a real paper with an abstract to ground on.
+   We only trust a match when the name is compatible, that same byline is at UCI (or the person's ORCID record lists UCI), the field fits the department, and there is a real paper with an abstract to ground on.
    Those are the "high confidence" rows.
 
 The hardest part is disambiguation: deciding which "John Smith" in OpenAlex is our professor.
 Name search alone is unreliable (there are 82 different "Sameer Singh" authors, and a name search for our chemistry Cohen returns a medical Cohen).
-We solve it by anchoring on whether UCI appears in that author's own publishing history, capturing their ORCID (a permanent researcher ID) when available, and using their research topic as a tiebreaker.
+OpenAlex also merges different people into one author profile, so finding the right profile is not enough.
+We therefore check the paper too: it needs a UCI byline, the professor's verified ORCID (a permanent researcher ID), or a coauthor shared with such a paper.
+When we cannot confirm someone, the row says why in `match_reason` and carries no paper.
 
 ## Repo map
 
@@ -83,7 +86,8 @@ Build the roster (fast, hits UCI sites):
     python3 backend/roster/build_roster.py
     # writes data/professors.csv
 
-Enrich with OpenAlex research data (slow, paced to respect rate limits):
+Enrich with OpenAlex research data (slow, paced to respect rate limits).
+Get a free API key first (https://openalex.org/signup, then Settings > API key) and put it in a git-ignored `.env` file in the repo root as `OPENALEX_API_KEY=your-key`:
 
     python3 backend/enrich/openalex_enrich.py
     # writes data/professors_enriched.json and .csv
@@ -104,9 +108,8 @@ Try the discovery demo (any research interest):
 ## Known issues and gotchas
 
 - OpenAlex rate limits.
-  The free tier caps requests, and running the enrichment repeatedly gets us temporarily throttled (HTTP 429).
-  The script paces itself, backs off, and caches results so re-runs are cheap.
-  If you get throttled, stop and wait rather than hammering it.
+  Without a key, OpenAlex allows about 100 searches a day per network, which is not enough for the roster. A free key allows about 1,000.
+  The script caches results, so re-runs are cheap. If the daily limit runs out it stops and marks the rest `unchecked`; rerun after midnight UTC.
   Do not run the demo and the enrichment at the same time - they compete for the same limit.
 
 - New / junior faculty are the weak case.
@@ -117,6 +120,9 @@ Try the discovery demo (any research interest):
   If a UCI school rebuilds its site, that school's roster adapter breaks and needs a fix.
   This is why we use one adapter per school - one breaking does not take down the rest.
 
+- UCI's site misspells some names.
+  If a professor is unmatched, check how they spell their name on their papers and add it to `ROSTER_ALIASES` in `backend/enrich/names.py`.
+
 - Source emails are occasionally wrong.
   UCI's own data sometimes lists the wrong email for a professor.
   A verification step is a future to-do.
@@ -126,13 +132,12 @@ Try the discovery demo (any research interest):
 Today: $0. OpenAlex, the UCI data, GitHub, and running the scripts are all free.
 
 The only future cost is the AI summaries (the Anthropic API).
-It is small: under about $1 to summarize all 241 Physical Sciences faculty, and roughly $15-20 one time for all of UCI, because we run it once and cache.
+It is small: under about $1 to summarize all 182 Physical Sciences faculty, and roughly $15-20 one time for all of UCI, because we run it once and cache.
 Hosting (free tier) and email (students send via `mailto:` from their own account) stay free.
 
 ## Roadmap (what turns this into the product)
 
-1. Backfill the remaining Physical Sciences matches.
-   Run the enrichment cleanly once when OpenAlex is not throttled to recover the ~133 not-yet-matched professors (most are recoverable).
+1. Backfill the remaining Physical Sciences matches. Done, except for the 5 people listed under Current status.
 
 2. Add more school adapters.
    Go from 1 school to all 14. See `data/portal_catalogue.md` for which are easy (have a JSON feed) versus hard (need more work). ICS/Computer Science is high value and one of the harder ones.
