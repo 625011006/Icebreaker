@@ -125,6 +125,139 @@ DEPT_FIELDS = {
 # subject. This is an OpenAlex subfield, so work_field() reports it separately.
 EDUCATION = "Education"
 
+# The remaining schools, in families that publish in the same places. Written by
+# hand from OpenAlex's 26 fields; see field_fits() for how the two sets are used.
+_BIOCHEM = "Biochemistry, Genetics and Molecular Biology"
+_PHARMA = "Pharmacology, Toxicology and Pharmaceutics"
+_ECON = "Economics, Econometrics and Finance"
+_BUSINESS = "Business, Management and Accounting"
+
+_COMPUTING = (
+    {"Computer Science", "Mathematics", "Engineering"},
+    {"Decision Sciences", "Social Sciences", "Psychology", "Neuroscience", _BIOCHEM,
+     "Medicine", "Physics and Astronomy", _ECON, EDUCATION, "Health Professions",
+     "Arts and Humanities", _BUSINESS, "Environmental Science"})
+_SOCIETY = (
+    {"Social Sciences", "Arts and Humanities", _ECON},
+    {"Psychology", _BUSINESS, "Decision Sciences", "Health Professions", "Medicine",
+     "Environmental Science", EDUCATION, "Computer Science"})
+_HUMANITIES = (
+    {"Arts and Humanities", "Social Sciences"},
+    {"Psychology", _ECON, _BUSINESS, "Computer Science", "Environmental Science",
+     "Medicine", EDUCATION})
+_BASIC_MEDICINE = (
+    {_BIOCHEM, "Neuroscience", "Immunology and Microbiology", "Medicine"},
+    {_PHARMA, "Agricultural and Biological Sciences", "Chemistry", "Engineering",
+     "Computer Science", "Psychology", "Physics and Astronomy", "Materials Science",
+     "Chemical Engineering"})
+# A physician and a namesake elsewhere in the medical school cannot be told apart
+# by field. The tests on name, UCI byline and rivals still apply.
+_CLINICAL = (
+    {"Medicine", _BIOCHEM, "Neuroscience"},
+    {"Immunology and Microbiology", _PHARMA, "Psychology", "Health Professions",
+     "Nursing", "Dentistry", "Engineering", "Computer Science",
+     "Physics and Astronomy", "Social Sciences", EDUCATION})
+
+DEPT_FIELDS.update({
+    **dict.fromkeys(["Computer Science", "Informatics"], _COMPUTING),
+    "Statistics": (
+        {"Mathematics", "Computer Science", "Decision Sciences"},
+        {"Medicine", _BIOCHEM, "Engineering", "Neuroscience", "Psychology",
+         "Social Sciences", "Environmental Science", _ECON, "Physics and Astronomy",
+         "Earth and Planetary Sciences", "Health Professions"}),
+    "Electrical Engineering and Computer Science": (
+        {"Engineering", "Computer Science"},
+        {"Physics and Astronomy", "Materials Science", "Mathematics", "Energy",
+         "Medicine", "Neuroscience", "Decision Sciences", _BIOCHEM}),
+    "Mechanical and Aerospace Engineering": (
+        {"Engineering", "Computer Science", "Energy", "Chemical Engineering"},
+        {"Physics and Astronomy", "Materials Science", "Mathematics",
+         "Environmental Science", "Earth and Planetary Sciences", "Medicine",
+         "Chemistry", _BIOCHEM, "Neuroscience"}),
+    "Civil and Environmental Engineering": (
+        {"Engineering", "Environmental Science", "Earth and Planetary Sciences"},
+        {"Social Sciences", "Computer Science", "Materials Science", "Energy",
+         "Decision Sciences", "Physics and Astronomy", "Chemistry", "Mathematics",
+         "Agricultural and Biological Sciences", _BIOCHEM, _ECON,
+         "Chemical Engineering"}),
+    "Biomedical Engineering": (
+        {"Engineering", _BIOCHEM, "Neuroscience", "Physics and Astronomy"},
+        {"Medicine", "Materials Science", "Computer Science", "Chemistry",
+         "Immunology and Microbiology", "Chemical Engineering", "Mathematics",
+         "Psychology"}),
+    **dict.fromkeys(
+        ["Chemical and Biomolecular Engineering", "Materials Science and Engineering"],
+        ({"Materials Science", "Engineering", "Chemical Engineering", "Chemistry",
+          "Energy"},
+         {_BIOCHEM, "Physics and Astronomy", "Environmental Science", "Medicine",
+          "Computer Science", "Immunology and Microbiology"})),
+
+    **dict.fromkeys(["Anthropology", "Chicano/Latino Studies", "Political Science",
+                     "Global and International Studies", "Social Sciences", "Sociology",
+                     "Law", "Criminology, Law and Society", "Social Ecology",
+                     "Urban Planning and Public Policy"], _SOCIETY),
+    "Economics": (
+        {_ECON, "Decision Sciences", "Social Sciences"},
+        {_BUSINESS, "Mathematics", "Psychology", "Medicine", "Environmental Science",
+         "Computer Science", "Engineering", "Health Professions", EDUCATION}),
+    "Business": (
+        {_BUSINESS, _ECON, "Decision Sciences"},
+        {"Social Sciences", "Psychology", "Computer Science", "Engineering",
+         "Mathematics", "Medicine", "Health Professions", EDUCATION}),
+    **dict.fromkeys(["Cognitive Sciences", "Psychology"], (
+        {"Psychology", "Neuroscience", "Social Sciences"},
+        {"Computer Science", "Medicine", "Decision Sciences", "Mathematics",
+         "Arts and Humanities", "Health Professions", EDUCATION, _ECON,
+         "Engineering", _BUSINESS})),
+    "Language Science": (
+        {"Computer Science", "Psychology", "Arts and Humanities", "Neuroscience"},
+        {"Social Sciences", EDUCATION, "Medicine"}),
+    "Logic and Philosophy of Science": (
+        {"Arts and Humanities", "Mathematics", "Computer Science"},
+        {"Social Sciences", "Physics and Astronomy", "Psychology", "Decision Sciences",
+         _ECON}),
+    "Education": (
+        {EDUCATION, "Psychology", "Social Sciences"},
+        {"Computer Science", "Neuroscience", "Arts and Humanities", _ECON, "Medicine",
+         "Decision Sciences", "Health Professions"}),
+
+    **dict.fromkeys(["African American Studies", "Art History", "Asian American Studies",
+                     "Classics", "Comparative Literature", "East Asian Studies", "English",
+                     "European Languages and Studies", "Film and Media Studies",
+                     "Gender and Sexuality Studies", "History", "Humanities",
+                     "Philosophy", "Religious Studies", "Spanish and Portuguese",
+                     "Art", "Dance", "Drama", "Music"], _HUMANITIES),
+
+    **dict.fromkeys(["Environmental and Occupational Health",
+                     "Epidemiology and Biostatistics", "Health, Society, and Behavior",
+                     "Population Health and Disease Prevention", "Public Health"], (
+        {"Medicine", "Environmental Science", "Health Professions", "Social Sciences"},
+        {"Psychology", _BIOCHEM, "Immunology and Microbiology", _PHARMA, "Nursing",
+         "Agricultural and Biological Sciences", _ECON, "Mathematics", "Engineering",
+         "Computer Science", "Neuroscience"})),
+    "Nursing": (
+        {"Medicine", "Nursing", "Health Professions", "Psychology"},
+        {"Social Sciences", "Computer Science", "Engineering", _BIOCHEM, "Neuroscience",
+         EDUCATION}),
+    **dict.fromkeys(["Pharmaceutical Sciences", "Clinical Pharmacy Practice"], (
+        {_PHARMA, _BIOCHEM, "Medicine", "Chemistry", "Neuroscience"},
+        {"Immunology and Microbiology", "Materials Science", "Chemical Engineering",
+         "Engineering", "Computer Science", "Agricultural and Biological Sciences",
+         "Health Professions", EDUCATION})),
+
+    **dict.fromkeys(["Anatomy and Neurobiology", "Biological Chemistry",
+                     "Microbiology and Molecular Genetics",
+                     "Physiology and Biophysics"], _BASIC_MEDICINE),
+    **dict.fromkeys(["Anesthesiology and Perioperative Care", "Dermatology",
+                     "Emergency Medicine", "Family Medicine", "Medicine",
+                     "Neurological Surgery", "Neurology", "Obstetrics and Gynecology",
+                     "Ophthalmology", "Orthopaedic Surgery", "Otolaryngology",
+                     "Pathology and Laboratory Medicine", "Pediatrics",
+                     "Physical Medicine and Rehabilitation", "Plastic Surgery",
+                     "Psychiatry and Human Behavior", "Radiation Oncology",
+                     "Radiological Sciences", "Surgery", "Urology"], _CLINICAL),
+})
+
 NOT_PAPERS = {"erratum", "retraction", "paratext", "dataset", "peer-review", "editorial"}
 WORK_FIELDS = ("id,title,publication_year,doi,cited_by_count,type,is_retracted,"
                "primary_topic,topics,authorships")
@@ -228,7 +361,7 @@ def expected_fields(prof: dict) -> tuple[set, set] | None:
     """(core, related) fields for this professor, or None if we cannot say."""
     fields = DEPT_FIELDS.get(prof.get("department", ""))
     if fields and re.search(r"teaching|lecturer|instructor", prof.get("title", ""), re.I):
-        return fields[0] | {EDUCATION}, fields[1]
+        return fields[0] | {EDUCATION}, fields[1] - {EDUCATION}
     return fields
 
 

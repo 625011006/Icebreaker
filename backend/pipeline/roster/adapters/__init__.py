@@ -24,13 +24,27 @@ from __future__ import annotations
 from typing import Callable, Iterable
 
 from ..models import Professor
-from . import biological_sciences, physical_sciences
+from . import biological_sciences, catalogue, physical_sciences
 
 # name -> zero-arg-ish collector. Keep the key stable; it is written into the
 # per-adapter coverage report and is how you tell which portal regressed.
 ADAPTERS: dict[str, Callable[..., Iterable[Professor]]] = {
     "physical_sciences": physical_sciences.collect,
     "bio_sci": biological_sciences.collect,
+    # Read from UCI-wide sources, not from a site of their own: see catalogue.py.
+    "ics": catalogue.collector(catalogue.ICS),
+    "engineering": catalogue.collector(catalogue.ENGINEERING),
+    "social_sciences": catalogue.collector(catalogue.SOCIAL_SCIENCES),
+    "business": catalogue.collector(catalogue.BUSINESS),
+    "social_ecology": catalogue.collector(catalogue.SOCIAL_ECOLOGY),
+    "education": catalogue.collector(catalogue.EDUCATION),
+    "public_health": catalogue.collector(catalogue.PUBLIC_HEALTH),
+    "pharmacy": catalogue.collector(catalogue.PHARMACY),
+    "nursing": catalogue.collector(catalogue.NURSING),
+    "medicine": catalogue.collector(catalogue.MEDICINE),
+    "humanities": catalogue.collector(catalogue.HUMANITIES),
+    "arts": catalogue.collector(catalogue.ARTS),
+    "law": catalogue.collector(catalogue.LAW),
 }
 
 __all__ = ["ADAPTERS"]

@@ -131,8 +131,26 @@ class Departments(unittest.TestCase):
 
     def test_field_names_are_real_and_not_repeated(self):
         for dept, (core, related) in oe.DEPT_FIELDS.items():
-            self.assertEqual((core | related) - OPENALEX_FIELDS, set(), dept)
+            self.assertEqual((core | related) - OPENALEX_FIELDS - {oe.EDUCATION}, set(), dept)
             self.assertEqual(core & related, set(), dept)
+
+    def test_teaching_faculty_do_not_have_education_counted_twice(self):
+        core, related = oe.expected_fields(
+            {"department": "Informatics", "title": "Professor of Teaching"})
+        self.assertIn(oe.EDUCATION, core)
+        self.assertEqual(core & related, set())
+
+    def test_new_departments_reject_a_namesake_in_another_field(self):
+        for dept, theirs, namesakes in (
+                ("Computer Science", "Computer Science", "Medicine"),
+                ("Mechanical and Aerospace Engineering", "Engineering", "Medicine"),
+                ("Economics", oe._ECON, "Physics and Astronomy"),
+                ("History", "Arts and Humanities", "Engineering"),
+                ("Pediatrics", "Medicine", "Materials Science")):
+            right = candidate(orcid="x", works=9, fields=Counter({theirs: 9}))
+            wrong = candidate(orcid="y", works=99, fields=Counter({namesakes: 99}))
+            best, _ = oe.choose({"r": right, "w": wrong}, oe.DEPT_FIELDS[dept])
+            self.assertIs(best, right, dept)
 
     def test_biologist_is_chosen_over_a_namesake_in_the_medical_school(self):
         medic = candidate(works=99, orcid="x", fields=Counter({"Medicine": 99}))

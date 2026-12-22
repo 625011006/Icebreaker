@@ -17,9 +17,10 @@ from unittest import mock
 
 from ..adapters import ADAPTERS
 from ..adapters import biological_sciences as bio
+from ..adapters import catalogue as cat
 from ..adapters import physical_sciences as ps
-from ..build import OUTPUT, dedupe, run_adapters
-from ..fetch import FetchError
+from ..build import OUTPUT, dedupe, run_adapters, same_name
+from ..fetch import FetchError, PortalRefused
 from ..models import CSV_COLUMNS, Professor, find_uci_email, strip_tags
 from ....roster import build_roster as script_builder
 
@@ -304,6 +305,122 @@ def test_biological_sciences() -> None:
           "reports 5 people but 3" in err.getvalue(), True)
 
 
+def _cat_entry(name, title, *departments) -> str:
+    """One person, as catalogue.uci.edu/faculty/ writes them."""
+    first, rest = departments[0], departments[1:]
+    more = f'<span class="department"><em>; {"; ".join(rest)}</em></span>' if rest else ""
+    return (f'<div class="faculty"><span class="name">{name}</span>, '
+            f'<span class="degree">Ph.D. Somewhere</span>,  '
+            f'<span class="title"><em>{title}</em></span> '
+            f'<span class="department"><em> of {first}</em></span>{more} '
+            f'<span class="research"> (testing)</span></div>\n')
+
+
+# People are made up; the shapes are ones the sites contain.
+CATALOGUE_PAGE = "<h1>UCI Faculty Lists</h1>" + "".join([
+    _cat_entry("Ada B. Example", "Professor", "Computer Science", "Education"),
+    _cat_entry("Bo Hyphen-Name", "Department Chair and</em></span> <span class=\"title\">"
+               "<em>Professor", "Informatics"),
+    _cat_entry("Wen (Cleo) Sample", "Assistant Professor", "Computer Science"),
+    _cat_entry("Dee Missing", "Professor", "Statistics"),
+    _cat_entry("Eve Retired", "Professor", "Computer Science"),
+    _cat_entry("Fay Moved", "Professor", "Computer Science"),
+    _cat_entry("Gus Teacher", "Continuing Lecturer", "Computer Science"),
+    _cat_entry("Hal Old", "Professor Emeritus", "Computer Science"),
+    _cat_entry("Ivy Mu&ntilde;oz, Jr.", "Associate Professor", "Civil and Environmental Engineering"),
+    _cat_entry("Jo Doctor", "Health Sciences Associate Clinical Professor", "Surgery"),
+    _cat_entry("Kim Math", "Professor", "Mathematics", "Computer Science"),
+    _cat_entry("Lee Lawyer", "Professor", "School of Law"),
+])
+
+
+def _profile_page(*people) -> str:
+    return "<h1>Your Search Results:</h1>" + "".join(
+        f'''<div id="result_top"><span><span style="font-weight: bold;">
+        <a href="profile/?facultyId={i}" title="View Profile For: {name}">{name}</a></span><br>
+        {post}&nbsp;&nbsp;--&nbsp;&nbsp;<a href="mailto:{email}">{email}</a></span></div>'''
+        for i, (name, post, email) in enumerate(people, 1))
+
+
+PROFILE_SEARCHES = {
+    "Example": _profile_page(("Ada Example", "Professor, IR8061 - Computer Science", "ada@uci.edu"),
+                             ("Ann Example", "Professor, IR6000 - Surgery", "ann@uci.edu")),
+    "Name": _profile_page(("Bo Hyphen Name", "Professor", "bo@uci.edu")),
+    "Sample": _profile_page(("Cleo Sample", "Assistant Professor", "cleo@uci.edu")),
+    "Retired": _profile_page(("Eve Retired", "Professor Emeritus, IR8061 - Comput[...]", "eve@uci.edu")),
+    "Moved": _profile_page(("Fay Moved", "Former Faculty, IR8063 - Statistics", "fay@uci.edu")),
+}
+ENGINEERING_PAGE = """<table><tbody><tr>\t<td headers="name"><a href="/directory/munoz_ivy.php">Mu\u00f1oz, Ivy</a></td>
+<td headers="title">Associate Professor</td><td headers="email"><a href="mailto:ivy@uci.edu">ivy@uci.edu</a></td></tr></table>"""
+
+
+def _fake_site(url, **_kwargs) -> str:
+    if url == cat.CATALOGUE:
+        return CATALOGUE_PAGE
+    if "engineering.uci.edu" in url:
+        return ENGINEERING_PAGE
+    if url.startswith(cat.PROFILES):
+        return PROFILE_SEARCHES.get(url.rsplit("=", 1)[1], "Sorry, no profiles match")
+    raise FetchError(f"unexpected {url}")
+
+
+def _cat_collect(name: str, site=_fake_site) -> list[Professor]:
+    cat._catalogue.cache_clear()
+    cat._directory.cache_clear()
+    with mock.patch.object(cat, "fetch_text", side_effect=site), \
+            contextlib.redirect_stderr(io.StringIO()):
+        return list(ADAPTERS[name]())
+
+
+def test_catalogue() -> None:
+    print("\ncatalogue")
+    ics = {p.name: p for p in _cat_collect("ics")}
+    check("only this school's research faculty; lecturers, retired, moved and other schools out",
+          sorted(ics), ["Ada B. Example", "Bo Hyphen-Name", "Dee Missing", "Eve Retired", "Wen Sample"])
+    check("email found by first and last name, not a namesake's",
+          ics["Ada B. Example"].email, "ada@uci.edu")
+    check("main department first, all kept in extra",
+          (ics["Ada B. Example"].department, ics["Ada B. Example"].extra["departments"]),
+          ("Computer Science", ["Computer Science", "Education"]))
+    check("hyphenated name written without the hyphen", ics["Bo Hyphen-Name"].email, "bo@uci.edu")
+    check("title in two pieces is joined", ics["Bo Hyphen-Name"].title, "Department Chair and Professor")
+    check("nickname in brackets is tried too", ics["Wen Sample"].email, "cleo@uci.edu")
+    check("no listing leaves the email blank", ics["Dee Missing"].email, "")
+    check("someone who retired since is marked", ics["Eve Retired"].is_emeritus, True)
+    check("clean row has no errors", ics["Ada B. Example"].validation_errors(), [])
+
+    eng = _cat_collect("engineering")
+    check("school directory used, accents and Jr. handled",
+          [(p.name, p.email) for p in eng], [("Ivy Mu\u00f1oz", "ivy@uci.edu")])
+    check("clinical posts left out", _cat_collect("medicine"), [])
+    check("department names merged", [p.department for p in _cat_collect("law")], ["Law"])
+    check("two people with the name means no email",
+          cat._pick([cat.Listing("A Bee", "a@uci.edu"), cat.Listing("A Bee", "b@uci.edu")],
+                    ("A Bee",)), None)
+
+    def refusing(url, **kwargs):
+        if url.startswith(cat.PROFILES):
+            raise PortalRefused("403")
+        return _fake_site(url, **kwargs)
+    try:
+        _cat_collect("ics", refusing)
+        stopped = False
+    except PortalRefused:
+        stopped = True
+    check("stops when a site refuses", stopped, True)
+
+    used = [u for d in cat.DIRECTORIES.values() for u in d.urls] + [cat.CATALOGUE, cat.PROFILES]
+    check("sites that close themselves to bots are never read",
+          [u for u in used if "ics.uci.edu" in u or "directory.uci.edu" in u
+           or "education.uci.edu" in u], [])
+    check("every department has one school",
+          len(cat.SCHOOL_OF), sum(len(d) for d in cat.SCHOOL_DEPARTMENTS.values()))
+    check("same name with two emails is reported",
+          [len(g) for g in same_name([Professor("Al B. Cee", "a@uci.edu", "Art", "Arts"),
+                                      Professor("Al Cee", "b@uci.edu", "Law", "Law"),
+                                      Professor("Di Cee", "c@uci.edu", "Law", "Law")])], [2])
+
+
 if __name__ == "__main__":
     test_email_not_corrupted_by_newline()
     test_title_and_department()
@@ -312,6 +429,7 @@ if __name__ == "__main__":
     test_dedupe()
     test_emeritus_left_out()
     test_biological_sciences()
+    test_catalogue()
 
     print("\n" + "=" * 50)
     if FAILURES:
