@@ -1,0 +1,157 @@
+"""Offline tests for professor-to-paper matching. No network required.
+
+    python -m unittest backend.enrich.tests.test_enrich
+"""
+
+from __future__ import annotations
+
+import unittest
+from collections import Counter
+from unittest import mock
+
+from .. import openalex_enrich as oe
+from ..names import FULL_MATCH, INITIAL_MATCH, NO_MATCH, match_byline, parse_person
+
+
+class Names(unittest.TestCase):
+    def check(self, roster, email_name, byline, want):
+        person = parse_person(roster, f"{email_name}@uci.edu")
+        self.assertEqual(match_byline(byline, person), want, f"{roster} vs {byline}")
+
+    def test_formatting_differences_are_accepted(self):
+        for roster, email_name, byline in [
+            ("Mark Ross England", "mark.england", "Mark England"),
+            ("Luis A Jauregui Paredes", "lajaure1", "Luis A. Jauregui"),
+            ("German A. Enciso Ruiz", "enciso", "Germán Enciso"),
+            ("Juan Pedro Ochoa Ricoux", "jpochoa", "Juan Pedro Ochoa-Ricoux"),
+            ("David L Van Vranken", "david.vv", "David L. Van Vranken"),
+            ("Javier D. Sanchez-Yamagishi", "javier.sanchezyamagishi",
+             "Javier Sanchez-Yamagishi"),
+            ("Li Sheng Tseng", "lstseng", "Li-Sheng Tseng"),
+            ("Li Sheng Tseng", "lstseng", "Lisheng Tseng"),
+            ("Mu-chun Chen", "muchunc", "Mu-Chun Chen"),
+            ("Paata Ivanisvilli", "pivanisv", "Paata Ivanisvili"),
+            ("Judit Romhanyi", "jromhany", "Romhányi, Judit"),
+            ("Jenny Y. Yang", "j.yang", "Jennifer Y. Yang"),
+            ("A. Richard Chamberlin", "richard.chamberlin", "Richard Chamberlin"),
+        ]:
+            self.check(roster, email_name, byline, FULL_MATCH)
+
+    def test_initials_are_a_weaker_match(self):
+        self.check("James Smith", "jimsmith", "J. N. Smith", INITIAL_MATCH)
+
+    def test_other_people_are_rejected(self):
+        for roster, email_name, byline in [
+            ("James Smith", "jimsmith", "Benjamin Smith"),  # "j" is merely in the name
+            ("James Smith", "jimsmith", "James Smithson"),
+            ("Jin Yu", "jin.yu", "Jing Yu"),
+            ("Michael D. Fried", "mfried", "Michael B. Fried"),
+            ("Mark Ross England", "mark.england", "Mark Ross"),
+            ("Anna Ma", "anna.ma", "Anna Mason"),
+        ]:
+            self.check(roster, email_name, byline, NO_MATCH)
+
+
+def candidate(**kw):
+    return {"id": "A1", "name": "James Smith", "orcid": None, "works": 10,
+            "fields": Counter({"Chemistry": 10}), "full_name": True,
+            "middles": Counter(), "evidence": "UCI byline", **kw}
+
+
+class Choose(unittest.TestCase):
+    def pick(self, *cands, dept="Chemistry"):
+        return oe.choose({str(i): c for i, c in enumerate(cands)}, oe.DEPT_FIELDS[dept])
+
+    def test_accepts_confirmed_author(self):
+        c = candidate()
+        self.assertIs(self.pick(c)[0], c)
+
+    def test_rejects_unconfirmed(self):
+        for c in (candidate(evidence=""), candidate(full_name=False),
+                  candidate(fields=Counter({"Medicine": 9, "Chemistry": 1}))):
+            self.assertIsNone(self.pick(c)[0])
+
+    def test_field_filter_beats_paper_count(self):
+        medic = candidate(works=99, fields=Counter({"Medicine": 99}))
+        chemist = candidate(works=5)
+        self.assertIs(self.pick(medic, chemist)[0], chemist)
+
+    def test_two_real_rivals_are_ambiguous(self):
+        best, reason = self.pick(candidate(orcid="x"), candidate(orcid="y", works=8))
+        self.assertIsNone(best)
+        self.assertEqual(reason, oe.AMBIGUOUS)
+
+    def test_split_profile_is_not_a_rival(self):
+        self.assertEqual(self.pick(candidate(orcid="x"), candidate(works=8))[0]["works"], 10)
+
+
+def work(title="Paper", field="Chemistry", byline="James Smith", n=2, cites=5,
+         position="last", insts=(oe.UCI,), words=60, team="B", orcid=None):
+    others = [{"author": {"id": f"{team}{i}"}, "raw_author_name": f"Other {i}",
+               "author_position": "first" if i == 0 else "middle", "institutions": []}
+              for i in range(n - 1)]
+    me = {"author": {"id": "A1", "display_name": byline}, "raw_author_name": byline,
+          "author_position": position, "raw_orcid": orcid,
+          "institutions": [{"id": f"https://openalex.org/{i}"} for i in insts]}
+    return {"title": title, "publication_year": 2024, "cited_by_count": cites,
+            "type": "article", "primary_topic": {"field": {"display_name": field}},
+            "topics": [], "authorships": others + [me],
+            "abstract_inverted_index": {f"w{i}": [i] for i in range(words)}}
+
+
+class Resolve(unittest.TestCase):
+    PROF = {"name": "James Smith", "email": "jimsmith@uci.edu", "department": "Chemistry"}
+
+    def test_uci_affiliation_must_be_on_the_same_byline(self):
+        coauthored = work(insts=())
+        coauthored["authorships"][0]["institutions"] = [{"id": oe.UCI}]
+        with mock.patch.object(oe, "openalex", side_effect=[[coauthored], []]):
+            r = oe.resolve(self.PROF)
+        self.assertEqual((r["confidence"], r["notable"]), ("none", None))
+
+    def test_paper_choice(self):
+        papers = [work("Namesake's", byline="John Smith", cites=99),
+                  work("Off field", field="Medicine", cites=98),
+                  work("Thin abstract", words=5, cites=97),
+                  work("Middle author", n=9, position="middle", cites=96),
+                  work("Led", n=9, cites=10)]
+        with mock.patch.object(oe, "openalex", side_effect=[[work()], papers]):
+            r = oe.resolve(self.PROF)
+        self.assertEqual((r["confidence"], r["notable"]["title"]), ("high", "Led"))
+
+    def test_namesakes_paper_in_a_mixed_profile_is_not_used(self):
+        """The Peter Li case: right profile, but it also holds a banker's papers."""
+        elsewhere = dict(insts=("I999",))
+        papers = [work("Namesake's", cites=99, team="Z", **elsewhere),
+                  work("Before UCI, same coauthor", cites=10, **elsewhere),
+                  work("At UCI", cites=1)]
+        with mock.patch.object(oe, "openalex", side_effect=[[work()], papers]):
+            r = oe.resolve(self.PROF)
+        self.assertEqual(r["notable"]["title"], "Before UCI, same coauthor")
+        with mock.patch.object(oe, "openalex", side_effect=[[work()]] + [papers[:1]] * 3):
+            r = oe.resolve(self.PROF)
+        self.assertEqual((r["confidence"], r["notable"]), ("medium", None))
+
+    def test_education_papers_count_only_for_teaching_faculty(self):
+        teaching = {**self.PROF, "title": "Associate Professor of Teaching"}
+        fields = Counter({oe.EDUCATION: 5})
+        self.assertTrue(oe.field_fits(fields, oe.expected_fields(teaching)))
+        self.assertFalse(oe.field_fits(fields, oe.expected_fields(self.PROF)))
+
+    def test_shared_author_goes_to_the_exact_name(self):
+        rows = [{"name": n, "openalex_id": "A1", "openalex_name": "Jin-Yi Yu",
+                 "confidence": "high"} for n in ("Jin Yu", "Jin Yi Yu")]
+        oe.reject_shared_authors(rows)
+        self.assertEqual([r["confidence"] for r in rows], ["low", "high"])
+
+
+class Lookup(unittest.TestCase):
+    def test_daily_limit_is_an_error_not_an_empty_result(self):
+        body = '{"error": "Rate limit exceeded", "reason": "daily_budget"}'
+        with mock.patch.object(oe.subprocess, "run", return_value=mock.Mock(stdout=body)):
+            with self.assertRaises(oe.DailyLimitReached):
+                oe.curl_json("https://api.openalex.org/works?test")
+
+
+if __name__ == "__main__":
+    unittest.main()
