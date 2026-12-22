@@ -5,94 +5,159 @@ Input : data/professors.csv          (name, email, department, ... from roster)
 Output: data/professors_enriched.json (roster + resolved OpenAlex author + notable paper)
         data/professors_enriched.csv  (flat summary for quick scanning)
 
-The hard part is disambiguation. Our earlier spikes showed that OpenAlex author
-search is unreliable and the `last_known_institutions` filter is stale, so we do
-NOT trust author-level lookup. Instead:
+Needs OPENALEX_API_KEY (free, https://openalex.org/signup) in the environment or
+in .env. Without a key OpenAlex allows about 100 searches a day, which is not
+enough for the roster. Responses are cached, so an interrupted run resumes.
 
-  1. Query WORKS affiliated with UCI whose raw author string matches the name.
-  2. Among those works, tally which OpenAlex author id actually carries the name
-     (last name + first initial). The dominant id is the professor.
-  3. Confirm with the author's ORCID + topic field vs their department, and emit
-     a confidence flag so downstream steps can gate/flag low-confidence rows.
-  4. Pick a "notable" paper: recent, cited, and - required - with a real abstract
-     we can ground a summary/question on. Flag anyone with no groundable paper.
+The hard part is disambiguation. A wrong-person match is worse than no match,
+because a student would email a professor about someone else's paper. So an
+author is accepted only when all of these hold:
 
-Politeness: identify via mailto, one query stream, modest volume.
+  1. Name: their byline is compatible with the roster name (see names.py), and
+     at least one byline spells the first name out.
+  2. UCI: that same byline is affiliated with UCI on a paper, or their public
+     ORCID record lists UCI as an employer (this covers recent hires).
+  3. Field: their papers are in fields the department works in.
+  4. No rival: no second, distinct author passes the same tests.
+
+The paper is then chosen for an email: recent, cited, with a usable abstract,
+in the department's fields, and one the professor led where possible.
+
+confidence:
+  high      - accepted author with a usable paper
+  medium    - accepted author, no usable paper
+  low       - candidates exist but none could be confirmed (see match_reason)
+  none      - no candidate at all
+  unchecked - not looked up, because OpenAlex failed or the daily limit ran out
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import os
 import subprocess
 import sys
 import time
+from collections import Counter
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlencode
 
-CONTACT = "matthyl7@uci.edu"
-UCI = "I204250578"
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data"
+if __package__ in (None, ""):  # run as a script
+    sys.path.insert(0, str(ROOT))
+from backend.enrich.names import (FULL_MATCH, NO_MATCH, match_byline,  # noqa: E402
+                                  middle_initial, parse_person, search_phrase)
 
-# Rough department -> expected OpenAlex topic field, for confidence checks.
-DEPT_FIELD_HINTS = {
-    "Mathematics": {"mathematics"},
-    "Physics & Astronomy": {"physics", "astronomy"},
-    "Chemistry": {"chemistry", "chemical"},
-    "Earth System Science": {"earth", "environmental", "atmospheric", "ocean",
-                             "climate", "geo"},
+UCI = "I204250578"
+DATA = ROOT / "data"
+API = "https://api.openalex.org"
+RECENT_SINCE = date.today().year - 7
+MAX_AUTHORS = 25         # above this, one person's role in a paper is unclear
+MIN_ABSTRACT_WORDS = 40
+MIN_FIELD_SHARE = 0.5
+AMBIGUOUS = "two different people at UCI fit this name"
+
+# OpenAlex topic fields per department. The first set is what the department is;
+# the second is what its faculty also publish in. An author needs some papers in
+# the first and a majority in the two together.
+DEPT_FIELDS = {
+    "Mathematics": (
+        {"Mathematics", "Computer Science", "Physics and Astronomy"},
+        {"Engineering", "Decision Sciences", "Economics, Econometrics and Finance",
+         "Biochemistry, Genetics and Molecular Biology", "Materials Science"}),
+    "Physics & Astronomy": (
+        {"Physics and Astronomy"},
+        {"Materials Science", "Engineering", "Chemistry", "Energy",
+         "Biochemistry, Genetics and Molecular Biology", "Computer Science"}),
+    "Chemistry": (
+        {"Chemistry", "Chemical Engineering", "Materials Science",
+         "Biochemistry, Genetics and Molecular Biology",
+         "Earth and Planetary Sciences", "Environmental Science"},
+        {"Physics and Astronomy", "Engineering", "Energy",
+         "Pharmacology, Toxicology and Pharmaceutics"}),
+    "Earth System Science": (
+        {"Earth and Planetary Sciences", "Environmental Science"},
+        {"Agricultural and Biological Sciences", "Engineering"}),
 }
+
+NOT_PAPERS = {"erratum", "retraction", "paratext", "dataset", "peer-review", "editorial"}
+WORK_FIELDS = ("id,title,publication_year,doi,cited_by_count,type,is_retracted,"
+               "primary_topic,topics,authorships")
+
+
+class LookupFailed(Exception):
+    """OpenAlex did not answer. Never the same thing as "no match"."""
+
+
+class DailyLimitReached(LookupFailed):
+    pass
 
 
 _CACHE_PATH = DATA / ".cache_openalex.json"
 _CACHE: dict = json.loads(_CACHE_PATH.read_text()) if _CACHE_PATH.exists() else {}
+_MIN_INTERVAL = 0.2  # seconds between requests
+_last_call = [0.0]
 
 
 def _save_cache() -> None:
     _CACHE_PATH.write_text(json.dumps(_CACHE))
 
 
-_last_call = [0.0]
-_MIN_INTERVAL = 0.2  # seconds between EVERY request, to smooth per-prof bursts
+def load_api_key() -> str:
+    if os.environ.get("OPENALEX_API_KEY"):
+        return os.environ["OPENALEX_API_KEY"].strip()
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == "OPENALEX_API_KEY":
+                return value.strip().strip("\"'")
+    return ""
 
 
-def curl_json(url: str) -> object:
-    """GET with an on-disk cache and 429 backoff.
+def curl_json(url: str) -> dict:
+    """GET JSON with an on-disk cache and backoff.
 
-    OpenAlex enforces ~10 req/s and returns HTTP 429 with an
-    {"error": "Rate limit exceeded"} body when a burst overruns it. A naive
-    tight loop silently turns those into empty results (and false "no works
-    found"), so we (a) space every request by _MIN_INTERVAL to avoid bursts -
-    each professor fires several calls, so pacing only between professors is
-    not enough - (b) cache every successful response, and (c) retry rate-limit
-    errors with exponential backoff.
+    Only successful responses are cached. A failure raises instead of returning
+    something that looks like an empty result: that is what used to turn rate
+    limiting into false "no match" rows.
     """
     if url in _CACHE:
         return _CACHE[url]
-    gap = _MIN_INTERVAL - (time.time() - _last_call[0])
-    if gap > 0:
-        time.sleep(gap)
+    # The key goes through stdin so it stays out of the process list and cache.
+    config = 'header = "Accept: application/json"\n'
+    if url.startswith(API) and load_api_key():
+        config += f'header = "Authorization: Bearer {load_api_key()}"\n'
     delay = 1.0
-    for attempt in range(6):
-        out = subprocess.run(
-            ["curl", "-s", "--max-time", "30", url],
-            capture_output=True, text=True,
-        ).stdout
+    for _ in range(6):
+        gap = _MIN_INTERVAL - (time.time() - _last_call[0])
+        if gap > 0:
+            time.sleep(gap)
+        out = subprocess.run(["curl", "-s", "--max-time", "30", "--config", "-", url],
+                             input=config, capture_output=True, text=True).stdout
+        _last_call[0] = time.time()
         try:
-            data = json.loads(out) if out else None
+            data = json.loads(out)
         except json.JSONDecodeError:
             data = None
-        _last_call[0] = time.time()
-        # A genuine success is a non-empty dict without an error. Empty / null /
-        # unparseable bodies are throttle or transport failures - retry them and
-        # NEVER cache them (a cached empty response would pin a real professor to
-        # "none" forever on every subsequent run).
         if isinstance(data, dict) and data and not data.get("error"):
             _CACHE[url] = data
             return data
+        if isinstance(data, dict):
+            detail = f"{data.get('reason', '')} {data.get('error')} {data.get('message', '')}"
+            if "daily_budget" in detail or "nsufficient" in detail:
+                raise DailyLimitReached(detail.strip())
+            if "nvalid" in detail:  # a malformed query will not improve on retry
+                raise LookupFailed(detail.strip())
         time.sleep(delay)
         delay = min(delay * 2, 30)
-    return {}  # exhausted retries; return empty but do not cache
+    raise LookupFailed(f"no usable response from {url.split('?')[0]}")
+
+
+def openalex(entity: str, **params) -> list[dict]:
+    return curl_json(f"{API}/{entity}?{urlencode(params)}").get("results", [])
 
 
 def reconstruct_abstract(inv: dict | None) -> str:
@@ -105,167 +170,264 @@ def reconstruct_abstract(inv: dict | None) -> str:
     return " ".join(pos[i] for i in sorted(pos))
 
 
-def name_matches(author_name: str, first: str, last: str) -> bool:
-    a = author_name.lower()
-    return last.lower() in a and (first[:1].lower() in a if first else True)
+def _short_id(url: str) -> str:
+    return url.rsplit("/", 1)[-1]
+
+
+def work_field(work: dict) -> str:
+    return ((work.get("primary_topic") or {}).get("field") or {}).get("display_name", "")
+
+
+def field_fits(fields: Counter, dept: str) -> bool:
+    """Does a tally of paper fields look like this department?"""
+    if dept not in DEPT_FIELDS:
+        return True
+    core, related = DEPT_FIELDS[dept]
+    total = sum(n for f, n in fields.items() if f)
+    in_core = sum(fields[f] for f in core)
+    in_any = in_core + sum(fields[f] for f in related)
+    return in_core > 0 and in_any / total >= MIN_FIELD_SHARE
+
+
+def uci_candidates(person) -> dict[str, dict]:
+    """Authors with a compatible byline that is itself affiliated with UCI."""
+    found: dict[str, dict] = {}
+    works = openalex(
+        "works", per_page=100, sort="cited_by_count:desc", select=WORK_FIELDS,
+        filter=f"authorships.institutions.id:{UCI},"
+               f"raw_author_name.search:{search_phrase(person)}")
+    for w in works:
+        for a in w.get("authorships") or []:
+            author = a.get("author") or {}
+            byline = a.get("raw_author_name") or author.get("display_name") or ""
+            strength = match_byline(byline, person)
+            at_uci = any(_short_id(i.get("id") or "") == UCI
+                         for i in a.get("institutions") or [])
+            if not author.get("id") or strength == NO_MATCH or not at_uci:
+                continue
+            c = found.setdefault(author["id"], {
+                "id": author["id"], "name": author.get("display_name"),
+                "orcid": author.get("orcid"), "works": 0, "fields": Counter(),
+                "full_name": False, "middles": Counter(), "evidence": "UCI byline"})
+            c["works"] += 1
+            c["fields"][work_field(w)] += 1
+            c["full_name"] |= strength == FULL_MATCH
+            c["middles"][middle_initial(byline, person)] += 1
+    for c in found.values():
+        # A profile can hold full names that this page of results does not show.
+        c["full_name"] |= match_byline(c["name"] or "", person) == FULL_MATCH
+    return found
+
+
+def orcid_lists_uci(orcid: str) -> bool:
+    data = curl_json(f"https://pub.orcid.org/v3.0/{_short_id(orcid)}/employments")
+    for group in data.get("affiliation-group") or []:
+        for s in group.get("summaries") or []:
+            org = (s.get("employment-summary") or {}).get("organization") or {}
+            name = (org.get("name") or "").lower()
+            if ("irvine" in name and "california" in name) or name == "uc irvine":
+                return True
+    return False
+
+
+def orcid_candidates(person, dept: str) -> dict[str, dict]:
+    """People who have not published from UCI yet but list it on their ORCID."""
+    found = {}
+    # Plain words: quoted "..."~2 phrases return nothing on the authors endpoint.
+    name = " ".join(person.given[:1] + person.surname)
+    for a in openalex("authors", per_page=50, search=name,
+                      select="id,display_name,orcid,works_count,topics"):
+        if match_byline(a.get("display_name") or "", person) != FULL_MATCH:
+            continue
+        fields = Counter()
+        for t in a.get("topics") or []:
+            fields[(t.get("field") or {}).get("display_name", "")] += t.get("count") or 1
+        listed = bool(a.get("orcid")) and field_fits(fields, dept) and orcid_lists_uci(a["orcid"])
+        found[a["id"]] = {
+            "id": a["id"], "name": a["display_name"], "orcid": a.get("orcid"),
+            "works": a.get("works_count") or 0, "fields": fields, "full_name": True,
+            "middles": Counter([middle_initial(a["display_name"], person)]),
+            "evidence": "ORCID employment" if listed else ""}
+    return found
+
+
+def distinct_people(a: dict, b: dict) -> bool:
+    """Two profiles that cannot just be one person split in two by OpenAlex."""
+    if a["orcid"] and b["orcid"] and a["orcid"] != b["orcid"]:
+        return True
+    ma = {m for m in a["middles"] if m}
+    mb = {m for m in b["middles"] if m}
+    return bool(ma and mb and not ma & mb)
+
+
+def choose(candidates: dict[str, dict], dept: str) -> tuple[dict | None, str]:
+    """The one acceptable candidate, or None with the reason."""
+    if not candidates:
+        return None, "no author with this name"
+    confirmed = [c for c in candidates.values() if c["evidence"]]
+    if not confirmed:
+        return None, "name found, but no link to UCI"
+    named = [c for c in confirmed if c["full_name"]]
+    if not named:
+        return None, "only initials found, so the person is uncertain"
+    fitting = [c for c in named if field_fits(c["fields"], dept)]
+    if not fitting:
+        return None, "same name at UCI, but in another field"
+    best = max(fitting, key=lambda c: c["works"])
+    for c in fitting:
+        if c is not best and distinct_people(best, c) and c["works"] >= 0.2 * best["works"]:
+            return None, AMBIGUOUS
+    return best, best["evidence"]
+
+
+def usable_paper(work: dict, author_id: str, person, dept: str) -> dict | None:
+    """The professor's authorship on this paper, if the paper can carry an email."""
+    if work.get("is_retracted") or not work.get("title") or work.get("type") in NOT_PAPERS:
+        return None
+    if dept in DEPT_FIELDS and work_field(work) not in set.union(*DEPT_FIELDS[dept]):
+        return None
+    abstract = reconstruct_abstract(work.get("abstract_inverted_index"))
+    if len(abstract.split()) < MIN_ABSTRACT_WORDS:
+        return None
+    for a in work.get("authorships") or []:
+        # Re-check the byline: OpenAlex profiles can contain a namesake's papers.
+        if (a.get("author") or {}).get("id") == author_id:
+            return a if match_byline(a.get("raw_author_name") or "", person) else None
+    return None
+
+
+def led(work: dict, authorship: dict) -> bool:
+    return (len(work["authorships"]) <= 3 or bool(authorship.get("is_corresponding"))
+            or authorship.get("author_position") in ("first", "last"))
+
+
+def pick_paper(author_id: str, person, dept: str) -> dict | None:
+    """Most cited usable paper, preferring recent, then led by the professor."""
+    base = f"author.id:{_short_id(author_id)},has_abstract:true"
+    small = f"authors_count:<{MAX_AUTHORS + 1}"
+    recent = f"publication_year:>{RECENT_SINCE - 1}"
+    for extra in (f",{small},{recent}", f",{small}", ""):
+        works = openalex("works", per_page=100, sort="cited_by_count:desc",
+                         select=WORK_FIELDS + ",abstract_inverted_index",
+                         filter=base + extra)
+        usable = [(w, a) for w in works if (a := usable_paper(w, author_id, person, dept))]
+        if usable:
+            work, authorship = max(usable, key=lambda wa: (
+                led(*wa), wa[0].get("cited_by_count") or 0))
+            return {
+                "title": work["title"],
+                "year": work.get("publication_year"),
+                "doi": work.get("doi"),
+                "cited_by": work.get("cited_by_count"),
+                "topics": [t.get("display_name") for t in (work.get("topics") or [])[:3]],
+                "abstract": reconstruct_abstract(work["abstract_inverted_index"])[:900],
+                "byline": authorship.get("raw_author_name"),
+                "author_count": len(work["authorships"]),
+                "led_by_professor": led(work, authorship),
+            }
+    return None
 
 
 def resolve(prof: dict) -> dict:
     """Resolve one professor to an OpenAlex author + notable paper."""
-    name = prof["name"]
-    parts = name.split()
-    first, last = parts[0], parts[-1]
     dept = prof.get("department", "")
-
-    def query(qname: str) -> list:
-        url = (f"https://api.openalex.org/works?"
-               f"filter=authorships.institutions.id:{UCI},"
-               f"raw_author_name.search:{qname.replace(' ', '%20')}"
-               f"&per-page=50&sort=cited_by_count:desc&mailto={CONTACT}")
-        d = curl_json(url)
-        return d.get("results", []) if isinstance(d, dict) else []
-
-    works = query(name)
-    # Fallback: middle names/initials in the roster often prevent a match
-    # (e.g. "Mark Ross England" vs indexed "Mark England"). Retry with just
-    # first + last before giving up.
-    if not works and len(parts) > 2:
-        works = query(f"{first} {last}")
-
-    # Tally which OpenAlex author id carries this name across the matched works.
-    tally: dict[str, dict] = {}
-    for w in works:
-        for a in w.get("authorships", []):
-            au = a.get("author", {})
-            if name_matches(au.get("display_name", ""), first, last):
-                aid = au.get("id")
-                if not aid:
-                    continue
-                slot = tally.setdefault(aid, {
-                    "id": aid, "name": au.get("display_name"),
-                    "orcid": au.get("orcid"), "works": [], "cites": 0,
-                })
-                slot["works"].append(w)
-                slot["cites"] += w.get("cited_by_count", 0)
-
+    person = parse_person(prof["name"], prof.get("email", ""))
     result = {
         **prof,
         "openalex_id": None, "openalex_name": None, "orcid": None,
-        "matched_works": 0, "uci_affiliated": False, "works_count": 0,
-        "notable": None, "confidence": "none",
+        "matched_works": 0, "uci_affiliated": False,
+        "notable": None, "confidence": "none", "match_reason": "",
     }
-    if not tally:
+
+    candidates = uci_candidates(person)
+    best, reason = choose(candidates, dept)
+    if not best and reason != AMBIGUOUS:
+        others = orcid_candidates(person, dept)
+        best, other_reason = choose(others, dept)
+        if best or not candidates:
+            reason = other_reason
+        candidates = {**others, **candidates}
+
+    result["match_reason"] = reason
+    if not best:
+        result["confidence"] = "low" if candidates else "none"
         return result
-
-    hints = DEPT_FIELD_HINTS.get(dept, set())
-
-    def author_profile(aid: str) -> dict:
-        """Fetch the author's own record: ORCID, full affiliation history, topics.
-        Affiliation history (not the stale last_known_institution) is our identity
-        anchor - a real UCI professor has UCI somewhere in it."""
-        a = curl_json(f"https://api.openalex.org/authors/{aid.split('/')[-1]}"
-                      f"?mailto={CONTACT}")
-        affils = a.get("affiliations") or []
-        uci = any(UCI in (af.get("institution") or {}).get("id", "") for af in affils)
-        fields = {(t.get("field") or {}).get("display_name", "").lower()
-                  for t in a.get("topics", [])}
-        topic_ok = (not hints) or any(any(h in f for f in fields if f) for h in hints)
-        return {"orcid": a.get("orcid"), "works_count": a.get("works_count", 0),
-                "uci": uci, "topic_ok": topic_ok}
-
-    # Score the top few name-matched candidates and pick the best-anchored one.
-    # Preference: confirmed UCI affiliation > topic match > track record.
-    candidates = sorted(tally.values(), key=lambda s: len(s["works"]), reverse=True)[:3]
-    scored = []
-    for cand in candidates:
-        prof_a = author_profile(cand["id"])
-        scored.append((cand, prof_a))
-    best, best_a = max(scored, key=lambda cp: (
-        cp[1]["uci"], cp[1]["topic_ok"], len(cp[0]["works"]), cp[1]["works_count"]))
-
-    result["openalex_id"] = best["id"]
-    result["openalex_name"] = best["name"]
-    result["orcid"] = best_a["orcid"]
-    result["matched_works"] = len(best["works"])
-    result["uci_affiliated"] = best_a["uci"]
-    result["works_count"] = best_a["works_count"]
-    result["topic_ok"] = best_a["topic_ok"]
-
-    # Notable paper: query the chosen author's OWN works (by author.id) - cleaner
-    # than the name-substring slice - and require a groundable abstract.
-    w = curl_json(f"https://api.openalex.org/works?"
-                  f"filter=author.id:{best['id'].split('/')[-1]},has_abstract:true"
-                  f"&per-page=25&sort=cited_by_count:desc&mailto={CONTACT}")
-    own = w.get("results", []) if isinstance(w, dict) else []
-    notable = None
-    if own:
-        recent = [x for x in own if (x.get("publication_year") or 0) >= 2019]
-        notable = max(recent or own, key=lambda x: x.get("cited_by_count", 0))
-        result["notable"] = {
-            "title": notable.get("title"),
-            "year": notable.get("publication_year"),
-            "doi": notable.get("doi"),
-            "cited_by": notable.get("cited_by_count"),
-            "topics": [t.get("display_name") for t in notable.get("topics", [])[:3]],
-            "abstract": reconstruct_abstract(notable.get("abstract_inverted_index"))[:900],
-        }
-
-    # Confidence, anchored on identity (UCI affiliation) rather than topic:
-    #  high   - confirmed UCI author WITH a groundable notable paper
-    #  medium - confirmed UCI author but no groundable paper (identity ok, thin content)
-    #  low    - could NOT confirm UCI affiliation (probably a same-name other person)
-    #  none   - no candidate author at all (handled above)
-    if best_a["uci"] and notable:
-        result["confidence"] = "high"
-    elif best_a["uci"]:
-        result["confidence"] = "medium"
-    else:
-        result["confidence"] = "low"
+    result.update(openalex_id=best["id"], openalex_name=best["name"],
+                  orcid=best["orcid"], matched_works=best["works"],
+                  uci_affiliated=True,
+                  notable=pick_paper(best["id"], person, dept))
+    result["confidence"] = "high" if result["notable"] else "medium"
     return result
 
 
-def main() -> None:
+def reject_shared_authors(rows: list[dict]) -> None:
+    """Two professors cannot be the same author. Keep the one whose name is
+    exactly the author's, if there is just one; otherwise trust neither."""
+    by_author: dict[str, list[dict]] = {}
+    for r in rows:
+        if r.get("openalex_id"):
+            by_author.setdefault(r["openalex_id"], []).append(r)
+    for shared in by_author.values():
+        if len(shared) < 2:
+            continue
+        exact = [r for r in shared if parse_person(r["name"]) == parse_person(r["openalex_name"])]
+        for r in shared:
+            if exact != [r]:
+                r.update(openalex_id=None, openalex_name=None, orcid=None,
+                         matched_works=0, uci_affiliated=False, notable=None,
+                         confidence="low",
+                         match_reason="author also matches another professor")
+
+
+def write_outputs(rows: list[dict]) -> None:
+    (DATA / "professors_enriched.json").write_text(json.dumps(rows, indent=2))
+    cols = ["name", "department", "email", "openalex_id", "openalex_name", "orcid",
+            "uci_affiliated", "matched_works", "confidence", "match_reason",
+            "notable_title", "notable_year"]
+    with (DATA / "professors_enriched.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            n = r.get("notable") or {}
+            w.writerow({**r, "notable_title": n.get("title", ""),
+                        "notable_year": n.get("year", "")})
+
+
+def main() -> int:
     rows = list(csv.DictReader((DATA / "professors.csv").open()))
-    limit = int(sys.argv[1]) if len(sys.argv) > 1 else len(rows)
-    rows = rows[:limit]
-    out = []
+    rows = rows[:int(sys.argv[1])] if len(sys.argv) > 1 else rows
+    if not load_api_key():
+        print("No OPENALEX_API_KEY found. OpenAlex allows about 100 searches a day "
+              "without one, so this run will probably stop early.", file=sys.stderr)
+
+    out: list[dict] = []
+    stopped = ""
     for i, prof in enumerate(rows, 1):
         try:
+            if stopped:
+                raise DailyLimitReached(stopped)
             out.append(resolve(prof))
-        except Exception as exc:
-            print(f"  [{prof['name']}] failed: {exc}", file=sys.stderr)
-            out.append({**prof, "confidence": "error"})
-        if i % 20 == 0:
+        except LookupFailed as exc:
+            if isinstance(exc, DailyLimitReached):
+                stopped = str(exc)
+            else:
+                print(f"  [{prof['name']}] lookup failed: {exc}", file=sys.stderr)
+            out.append({**prof, "confidence": "unchecked", "match_reason": str(exc)})
+        if i % 20 == 0 and not stopped:
             print(f"  ...{i}/{len(rows)}", file=sys.stderr)
             _save_cache()
-        time.sleep(0.25)  # stay comfortably under OpenAlex's ~10 req/s ceiling
     _save_cache()
+    reject_shared_authors(out)
+    write_outputs(out)
 
-    (DATA / "professors_enriched.json").write_text(json.dumps(out, indent=2))
-    cols = ["name", "department", "email", "openalex_id", "orcid", "uci_affiliated",
-            "works_count", "matched_works", "confidence", "notable_title", "notable_year"]
-    with (DATA / "professors_enriched.csv").open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=cols)
-        w.writeheader()
-        for r in out:
-            n = r.get("notable") or {}
-            w.writerow({
-                "name": r["name"], "department": r.get("department", ""),
-                "email": r.get("email", ""), "openalex_id": r.get("openalex_id") or "",
-                "orcid": r.get("orcid") or "", "uci_affiliated": r.get("uci_affiliated", False),
-                "works_count": r.get("works_count", 0),
-                "matched_works": r.get("matched_works", 0),
-                "confidence": r.get("confidence"), "notable_title": n.get("title", ""),
-                "notable_year": n.get("year", ""),
-            })
-
-    # Summary
-    from collections import Counter
-    c = Counter(r.get("confidence") for r in out)
-    print(f"\nEnriched {len(out)} professors. Confidence: {dict(c)}", file=sys.stderr)
-    withdoi = sum(1 for r in out if (r.get("notable") or {}).get("abstract"))
-    print(f"Have a groundable notable paper: {withdoi}/{len(out)}", file=sys.stderr)
+    counts = Counter(r["confidence"] for r in out)
+    print(f"\n{counts['high']}/{len(out)} professors have a confirmed paper. "
+          f"Confidence: {dict(counts)}", file=sys.stderr)
+    if stopped:
+        print("Stopped early: OpenAlex's daily limit ran out. It resets at midnight "
+              "UTC; rerun then and finished lookups will be reused.", file=sys.stderr)
+    return 1 if counts["unchecked"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
