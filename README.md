@@ -48,10 +48,10 @@ python3 start.py
 ```
 
 Then open http://localhost:3000. Press Ctrl+C in Terminal to stop it. Only your own
-computer can open it, and it never sends email.
+computer can open it, and it never sends email. It isn't online yet.
 
 ## Status
 
 Physical Sciences (Math, Physics, Chemistry, Earth System Science) is covered end
-to end. The website runs locally and isn't online yet. Other UCI schools are next. See the project guide for
+to end. Other UCI schools and the web app are next. See the project guide for
 details and the current roadmap.
