@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { draftKey, parseDraft, parseSaved, splitDraftKey } from "./browser-storage.ts";
-import { pageOnThisSite } from "./links.ts";
+import { link, readLink } from "./links.ts";
 import { settingsProblem } from "./supabase/keys.ts";
 
 const URL_OK = "https://abcdefgh.supabase.co";
@@ -30,11 +30,12 @@ test("a wrong key or a dashboard address is refused", () => {
   );
 });
 
-test("signing in only ever leads to a page on this site", () => {
-  const go = (next: string | null) => pageOnThisSite(next, "http://localhost:3000").href;
-  assert.equal(go("/?q=ice&p=a"), "http://localhost:3000/?q=ice&p=a");
-  for (const next of [null, "https://evil.example", "//evil.example", "/\\evil.example", "http://["])
-    assert.equal(go(next), "http://localhost:3000/", String(next));
+test("a link keeps everything behind the #, where servers can't see it", () => {
+  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", saved: true };
+  assert.match(link(view), /^#/);
+  assert.deepEqual(readLink(link(view)), view);
+  assert.equal(link({}), "#");
+  assert.equal(readLink("").q, "");
 });
 
 test("a topic with a | in it survives the draft's key", () => {

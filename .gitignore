@@ -28,3 +28,7 @@ frontend/out/
 
 # OS
 .DS_Store
+
+# The search file, made from the files above, and Vercel's note of which project this is
+data/search.db*
+.vercel/

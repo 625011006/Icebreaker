@@ -1,0 +1,8 @@
+# Only what the website needs is sent to Vercel. data/search.db holds the professors.
+/*
+!/vercel.json
+!/backend
+!/frontend
+!/data
+/data/*
+!/data/search.db

@@ -2,13 +2,15 @@
 
     python3 -m backend.api.server        # http://127.0.0.1:8000
 
-    GET /api/professors?interest=dark matter&school=...&department=...
-    GET /api/professors/<id>?interest=dark matter     one professor and drafts
+    POST /api/search      {"interest": "dark matter", "school": "", "department": "",
+                           "limit": 50}
+    POST /api/professor   {"id": "ada-one", "interest": "dark matter"}
 
-It listens on this computer only and sends no email. The website's own server is
-the only thing that calls it, so nothing here is reachable from a browser page on
-another site. Standard library only. When the files in data/ change, the next
-request reads them again, so new professors show up without a restart.
+What students type is sent in the body, because web hosts keep addresses in their logs.
+Only the website's own server calls this: on this computer it listens to nobody else,
+and on Vercel it has no public address (see vercel.json). It sends no email. Standard
+library only. When the files in data/ change, the next request reads them again, so new
+professors show up without a restart.
 """
 
 from __future__ import annotations
@@ -17,18 +19,24 @@ import json
 import os
 import re
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer
+from wsgiref.simple_server import make_server as make_wsgi_server
 
 from backend.draft.email_draft import clean, random_drafts
-from backend.match.engine import (CODE_NAME, DATA, Match, Matcher, Meanings, count_terms,
-                                  load_professors, mentioned, tokenize)
-from backend.match.profile import build_documents, paper_text
+from backend.match.build_index import open_index
+from backend.match.engine import DATA, Match, Matcher, Meanings, mentioned
+from backend.match.index import DiskIndex
+from backend.match.profile import paper_text
 from backend.match.related import load_related
+from backend.match.text import CODE_NAME, count_terms, tokenize
 
 HOST, PORT = "127.0.0.1", 8000
 MAX_INTEREST = 300
+MAX_BODY = 10_000  # bytes
+PAGE = 50  # professors in a list until the student asks for more
 # Formats sent with a professor: the one shown first, and those behind the website's
 # "Try another format" button.
 DRAFTS = 10
@@ -62,30 +70,35 @@ def highlight(text: str, asked: set[str]) -> list[dict]:
 class Site:
     """Everything the pages show, as plain dictionaries. Does no networking."""
 
-    def __init__(self, professors: list[dict], related: dict[str, str] | None = None):
+    def __init__(self, professors: list[dict] | DiskIndex,
+                 related: dict[str, str] | None = None):
         self.matcher = Matcher(professors, related)
         self.ids: dict[int, str] = {}  # id(professor) -> the name in its web address
         self.by_id: dict[str, dict] = {}
-        for prof in professors:
+        for prof in self.matcher.professors:
             base = key = slug(prof["name"])
             n = 2
             while key in self.by_id:
                 key, n = f"{base}-{n}", n + 1
             self.by_id[key] = prof
             self.ids[id(prof)] = key
-        self.with_papers = sum(
-            any(paper for _, paper in build_documents(p)) for p in professors)
+        self.with_papers = self.matcher.index.with_papers()
+        self.schools = self._schools()
 
-    def search(self, interest: str = "", school: str = "", department: str = "") -> dict:
+    def search(self, interest: str = "", school: str = "", department: str = "",
+               limit: int = PAGE) -> dict:
+        """The first `limit` professors who match, or of everyone if nobody does."""
         ranked = self.matcher.rank(interest, departments=[department] if department else None,
                                    schools=[school] if school else None)
+        matches = [m for m in ranked if m.score > 0]
         return {
             "total": len(self.by_id),
             "with_papers": self.with_papers,
-            "schools": self._schools(),
-            "matches": [{**self._person(m.professor), **self._why(m)}
-                        for m in ranked if m.score > 0],
-            "others": [self._person(m.professor) for m in ranked if m.score <= 0],
+            "schools": self.schools,
+            "matching": len(matches),
+            "listed": len(matches or ranked),
+            "people": [{**self._person(m.professor), **(self._why(m) if matches else {})}
+                       for m in (matches or ranked)[:limit]],
         }
 
     def professor(self, key: str, interest: str = "") -> dict | None:
@@ -93,7 +106,7 @@ class Site:
         prof = self.by_id.get(key)
         if prof is None:
             return None
-        match = next(m for m in self.matcher.rank(interest) if m.professor is prof)
+        match = self.matcher.match_for(prof, interest)
         draft, *others = random_drafts(match, interest, DRAFTS)
         summary = prof.get("summary") or {}
         return {
@@ -159,7 +172,7 @@ class LiveSite:
         self.lock = threading.Lock()
         self.seen = self._files()
         self.related = load_related()
-        self.site = Site(load_professors(data), self.related)
+        self.site = Site(open_index(data), self.related)
 
     def _files(self) -> list[tuple]:
         return sorted((f.name, f.stat().st_mtime_ns, f.stat().st_size)
@@ -170,49 +183,62 @@ class LiveSite:
             files = self._files()
             if files != self.seen:
                 try:
-                    self.site = Site(load_professors(self.data), self.related)
+                    self.site = Site(open_index(self.data), self.related)
                     self.seen = files
                 except ValueError:
                     pass  # a script is still writing the file: try again next time
             return self.site
 
 
-class Handler(BaseHTTPRequestHandler):
-    live: LiveSite  # set by make_server
+def make_app(data: Path = DATA) -> Callable:
+    """The API as a WSGI app, the form that Python web hosts run."""
+    live = LiveSite(data)
 
-    def do_GET(self) -> None:
-        url = urlsplit(self.path)
-        query = {k: v[0] for k, v in parse_qs(url.query).items()}
-        interest = query.get("interest", "").strip()[:MAX_INTEREST]
-        prefix = "/api/professors"
-        site = self.live.get()
-        if url.path == prefix:
-            self._send(200, site.search(interest, query.get("school", ""),
-                                        query.get("department", "")))
-            return
-        if url.path.startswith(prefix + "/"):
-            found = site.professor(unquote(url.path[len(prefix) + 1:]), interest)
-            if found:
-                self._send(200, found)
-                return
-        self._send(404, {"error": "not found"})
+    def answer(path: str, asked: dict) -> dict | None:
+        def text(name: str) -> str:
+            value = asked.get(name)
+            return value.strip() if isinstance(value, str) else ""
 
-    def _send(self, status: int, data: dict) -> None:
-        body = json.dumps(data).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        interest, site = text("interest")[:MAX_INTEREST], live.get()
+        if path == "/api/search":
+            limit = asked.get("limit")
+            return site.search(interest, text("school"), text("department"),
+                               limit if isinstance(limit, int) and limit > 0 else PAGE)
+        if path == "/api/professor":
+            return site.professor(text("id"), interest)
+        return None
 
+    def app(environ: dict, start_response: Callable) -> Iterable[bytes]:
+        found = None
+        if environ["REQUEST_METHOD"] == "POST":
+            try:
+                size = min(int(environ.get("CONTENT_LENGTH") or 0), MAX_BODY)
+                asked = json.loads(environ["wsgi.input"].read(size))
+            except ValueError:
+                asked = None
+            if isinstance(asked, dict):
+                found = answer(environ.get("PATH_INFO", ""), asked)
+        body = json.dumps({"error": "not found"} if found is None else found).encode()
+        start_response("404 Not Found" if found is None else "200 OK",
+                       [("Content-Type", "application/json"),
+                        ("Content-Length", str(len(body)))])
+        return [body]
+
+    return app
+
+
+class Server(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+
+
+class QuietHandler(WSGIRequestHandler):
     def log_message(self, *args) -> None:
-        """Stay quiet: request lines would print what students type."""
+        """No line for each request, because nobody reads them."""
 
 
-def make_server(port: int = PORT, data: Path = DATA) -> ThreadingHTTPServer:
+def make_server(port: int = PORT, data: Path = DATA) -> WSGIServer:
     """A server ready to start. Port 0 picks any free one."""
-    handler = type("SiteHandler", (Handler,), {"live": LiveSite(data)})
-    return ThreadingHTTPServer((HOST, port), handler)
+    return make_wsgi_server(HOST, port, make_app(data), Server, QuietHandler)
 
 
 if __name__ == "__main__":

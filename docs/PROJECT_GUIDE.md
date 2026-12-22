@@ -78,6 +78,7 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/draft/formats.txt` - the 112 email formats. Plain text: add or change one by following the notes at the top. No AI needed, so drafts are free however many students use the site.
 - `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
 - `backend/api/server.py` - answers the website's questions using the matching engine and the email drafts.
+- `go_live.py` - puts the website online with Vercel, or updates it there. See `docs/GO_LIVE.md`.
 - `frontend/` - the student-facing website.
 - `supabase/migrations/` - the database tables for accounts, saved professors, drafts and usage counts.
 - `start.py` - starts the website and the matching engine together.

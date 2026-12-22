@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { supabaseInBrowser } from "@/lib/supabase/browser";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/keys";
+import { rememberPlace } from "@/lib/view";
 import { WhatIsKept } from "./what-is-kept";
 
 /** Asks Supabase first, because Google's page would only show a bare error. */
@@ -25,8 +26,7 @@ async function problemWithSignIn(): Promise<string> {
 
 const FAILED = "Signing in didn’t work. Please try again.";
 
-/** `next` is the page to open afterwards. */
-export function SignIn({ next, failed }: { next: string; failed: boolean }) {
+export function SignIn({ failed }: { failed: boolean }) {
   const [problem, setProblem] = useState(failed ? FAILED : "");
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +36,7 @@ export function SignIn({ next, failed }: { next: string; failed: boolean }) {
     let found = await problemWithSignIn();
     if (!found) {
       const back = new URL("/auth/callback", window.location.origin);
-      back.searchParams.set("next", next);
+      rememberPlace();
       const { error } = await supabaseInBrowser().auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: back.href },

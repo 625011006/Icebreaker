@@ -24,14 +24,24 @@ BEN = prof("Ben Two", school="Biological Sciences", department="Ecology")
 
 
 class SiteTest(unittest.TestCase):
-    def test_search_splits_matches_from_everyone_else(self):
+    def test_search_lists_only_those_who_match(self):
         found = Site([BEN, ADA]).search("glacier")
-        self.assertEqual([p["name"] for p in found["matches"]], ["Ada One"])
-        self.assertEqual([p["name"] for p in found["others"]], ["Ben Two"])
+        self.assertEqual([p["name"] for p in found["people"]], ["Ada One"])
+        self.assertEqual((found["matching"], found["listed"]), (1, 1))
         self.assertEqual((found["total"], found["with_papers"]), (2, 1))
 
+    def test_lists_everyone_when_nobody_matches(self):
+        found = Site([BEN, ADA]).search("volcanoes")
+        self.assertEqual([p["name"] for p in found["people"]], ["Ada One", "Ben Two"])
+        self.assertEqual((found["matching"], found["listed"]), (0, 2))
+
+    def test_a_long_list_comes_in_parts(self):
+        site = Site([prof(f"P{n} X", paper("Coral")) for n in range(9)])
+        found = site.search("coral", limit=4)
+        self.assertEqual((len(found["people"]), found["listed"]), (4, 9))
+
     def test_shows_only_papers_with_the_students_words(self):
-        match = Site([ADA]).search("glacier greenland")["matches"][0]
+        match = Site([ADA]).search("glacier greenland")["people"][0]
         self.assertEqual(len(match["papers"]), 1)
         self.assertEqual(match["papers"][0]["title"], [
             {"text": "Melting ", "hit": False}, {"text": "Glaciers", "hit": True}])
@@ -39,7 +49,7 @@ class SiteTest(unittest.TestCase):
 
     def test_shows_and_marks_the_related_word_the_paper_uses(self):
         site = Site([ADA], {"melt": "melting:82"})
-        paper = site.search("melt")["matches"][0]["papers"][0]
+        paper = site.search("melt")["people"][0]["papers"][0]
         self.assertEqual(paper["words"], ["melting"])
         self.assertEqual(paper["title"][0], {"text": "Melting", "hit": True})
         draft = site.professor("ada-one", "melt")["draft"]
@@ -48,11 +58,11 @@ class SiteTest(unittest.TestCase):
 
     def test_marks_what_an_abbreviation_stands_for(self):
         site = Site([prof("Ada One", paper("Learning to use machine learning"))])
-        match = site.search("ML")["matches"][0]
+        match = site.search("ML")["people"][0]
         self.assertEqual(match["matched_terms"], ["machine learning"])
         self.assertIn({"text": "machine learning", "hit": True}, match["papers"][0]["title"])
         memory = Site([prof("Ben Two", paper("Learning in mice", "Machine learning."))])
-        title = memory.search("ML")["matches"][0]["papers"][0]["title"]
+        title = memory.search("ML")["people"][0]["papers"][0]["title"]
         self.assertEqual(title, [{"text": "Learning in mice", "hit": False}])
 
     def test_marks_a_phrase_as_one_piece(self):
@@ -60,12 +70,12 @@ class SiteTest(unittest.TestCase):
             {"text": "Cold ", "hit": False}, {"text": "dark matter", "hit": True}])
 
     def test_department_match_lists_no_papers(self):
-        match = Site([ADA]).search("chemistry")["matches"][0]
+        match = Site([ADA]).search("chemistry")["people"][0]
         self.assertEqual((match["matched_terms"], match["papers"]), (["chemistry"], []))
 
     def test_filters_and_school_list(self):
         found = Site([ADA, BEN]).search(school="Biological Sciences")
-        self.assertEqual([p["name"] for p in found["others"]], ["Ben Two"])
+        self.assertEqual([p["name"] for p in found["people"]], ["Ben Two"])
         self.assertEqual(found["schools"], [
             {"name": "Biological Sciences", "departments": ["Ecology"]},
             {"name": "Physical Sciences", "departments": ["Chemistry"]}])
@@ -104,6 +114,18 @@ class ServerTest(unittest.TestCase):
         self.assertEqual([s["name"] for s in live.get().search()["schools"]],
                          ["Biological Sciences", "Physical Sciences"])
 
+    def test_search_file_works_without_the_data_it_was_made_from(self):
+        LiveSite(self.data)
+        self.file.unlink()
+        self.assertEqual(LiveSite(self.data).get().search()["with_papers"], 1)
+        # A server has the roster from GitHub, which says less than the file.
+        (self.data / "professors.csv").write_text("name\nBen Two\n")
+        self.assertEqual(LiveSite(self.data).get().search()["with_papers"], 1)
+
+    def test_a_damaged_search_file_is_made_again(self):
+        (self.data / "search.db").write_text("oops")
+        self.assertEqual(LiveSite(self.data).get().search()["total"], 1)
+
     def test_keeps_the_same_site_while_nothing_changes(self):
         live = LiveSite(self.data)
         self.assertIs(live.get(), live.get())
@@ -113,13 +135,22 @@ class ServerTest(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        base = f"http://127.0.0.1:{server.server_port}/api/professors"
-        with urllib.request.urlopen(f"{base}/ada-one?interest=glaciers") as reply:
-            self.assertEqual(json.load(reply)["name"], "Ada One")
-        with self.assertRaises(urllib.error.HTTPError) as error:
-            urllib.request.urlopen(f"{base}/nobody")
-        self.assertEqual(error.exception.code, 404)
-        error.exception.close()
+
+        def ask(path, body):
+            url = f"http://127.0.0.1:{server.server_port}{path}"
+            with urllib.request.urlopen(url, body and body.encode()) as reply:
+                return json.load(reply)
+
+        found = ask("/api/professor", '{"id": "ada-one", "interest": "glaciers"}')
+        self.assertEqual(found["name"], "Ada One")
+        found = ask("/api/search", '{"interest": 5, "limit": "all"}')
+        self.assertEqual(found["listed"], 1)
+        for path, body in (("/api/professor", '{"id": "nobody"}'), ("/api/search", None),
+                           ("/api/search", "[]"), ("/api/search", "{oops"), ("/", "{}")):
+            with self.assertRaises(urllib.error.HTTPError, msg=(path, body)) as error:
+                ask(path, body)
+            self.assertEqual(error.exception.code, 404)
+            error.exception.close()
 
 
 if __name__ == "__main__":

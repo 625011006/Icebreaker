@@ -1,19 +1,21 @@
-import Form from "next/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { View } from "@/lib/links";
+import { type View, link } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 /** Large on its own, and smaller once a professor is open below it. */
 export function SearchForm({ view }: { view: View }) {
   const small = Boolean(view.p);
   return (
-    <Form action="/" key={view.q}>
-      {view.school && <input type="hidden" name="school" value={view.school} />}
-      {view.department && (
-        <input type="hidden" name="department" value={view.department} />
-      )}
+    <form
+      key={view.q}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const q = String(new FormData(event.currentTarget).get("q")).trim();
+        window.location.hash = link({ ...view, q, p: "", saved: false });
+      }}
+    >
       <Label
         htmlFor="q"
         className={cn(
@@ -44,6 +46,6 @@ export function SearchForm({ view }: { view: View }) {
         />
         <Button size={small ? "default" : "lg"}>Find professors</Button>
       </div>
-    </Form>
+    </form>
   );
 }
