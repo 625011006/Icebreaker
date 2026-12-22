@@ -17,7 +17,9 @@ backend/     Python data pipeline (no web framework)
   draft/        write the email around the paper that matched
   demo/         CLI: interest -> matched professors + drafted email
 data/         source + generated data (professors.csv, portal_catalogue.md, ...)
-frontend/     student-facing web app (not built yet)
+  api/          answers the website's questions, on this computer only
+frontend/     student-facing website (Next.js)
+start.py      starts the website and the matching engine together
 docs/         project guide
 ```
 
@@ -35,6 +37,18 @@ python3 backend/enrich/openalex_enrich.py              # -> data/professors_enri
 python3 backend/summarize/generate_summaries.py         # -> data/professors_summarized.json (needs ANTHROPIC_API_KEY)
 python3 backend/demo/find_professors.py "black holes and galaxies"   # try the core loop
 ```
+
+## Run the website
+
+Needs [Node.js](https://nodejs.org) (the LTS version) and the data files from the
+steps above. From the repo root:
+
+```
+python3 start.py
+```
+
+Then open http://localhost:3000. Press Ctrl+C in Terminal to stop it. Only your own
+computer can open it, and it never sends email. It isn't online yet.
 
 ## Status
 

@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 
 from backend.match.engine import Match, singular, tokenize, words
-from backend.match.profile import paper_text
+from backend.match.profile import build_documents, paper_text
 
 MIN_SENTENCE, MAX_SENTENCE = 50, 320
 
@@ -49,6 +49,10 @@ LEAD_IN = re.compile(
     r"^(?:i(?:'m|’m| am) interested in|i (?:want|would like|hope) to "
     r"(?:work on|study|research|learn about|do research (?:in|on)))\s+", re.IGNORECASE)
 
+# The blanks this module leaves for the student. Listed by their first word, because
+# paper titles have brackets too, such as "[2+2] cycloaddition".
+BLANK = re.compile(r"\[(?:your|year|major|relevant|skills|Add)\b[^\]]*\]")
+
 
 @dataclass
 class Draft:
@@ -57,6 +61,11 @@ class Draft:
     body: str
     paper: dict | None  # the paper the draft is about
     warning: str = ""   # for the student, not part of the email
+
+    @property
+    def blanks(self) -> list[str]:
+        """The [brackets] the student has to fill in, each one once, in order."""
+        return list(dict.fromkeys(BLANK.findall(self.body)))
 
 
 def clean(text: str | None) -> str:
@@ -129,10 +138,24 @@ def loose_match_warning(paper: dict, interest: str) -> str:
             f"{', '.join(shared) or 'none'}. Check that it fits before you write.")
 
 
+def pick_paper(papers: list[dict], interest: str) -> dict | None:
+    """The paper that mentions the most of the student's words.
+
+    Chosen from the papers the matcher ranked (its best five), but not by its
+    score: a paper can top that by repeating one word, as Rignot's snow-energy
+    paper did for "how fast are the ice sheets melting" over his Greenland Ice
+    Stream speed-up paper. Counting distinct words favours the paper about more
+    of the interest. Ties keep the matcher's order, so its score decides them.
+    """
+    asked = set(tokenize(interest))
+    return max(papers, default=None,
+               key=lambda p: len(asked & set(tokenize(paper_text(p)))))
+
+
 def draft_email(match: Match, interest: str) -> Draft:
     prof = match.professor
-    paper = match.matched_papers[0] if match.matched_papers else None
-    topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ")
+    paper = pick_paper(match.matched_papers, interest)
+    topic = LEAD_IN.sub("", interest.strip()).rstrip(".!? ") or "[your research interest]"
     last = prof.get("last_name") or match.name.split()[-1]
     intro = "My name is [your name], and I'm a [year] [major] major at UCI. "
 
@@ -157,8 +180,16 @@ def draft_email(match: Match, interest: str) -> Draft:
         about = (f"{intro}I'm interested in {topic}, and I'm looking for UCI "
                  f"faculty who work on it.\n\n"
                  "[Add one sentence about something specific on their website.]")
-        warning = ("We have no confirmed papers for this professor. Look at their "
-                   "website before you write.")
+        has_papers = any(paper for _, paper in build_documents(prof))
+        if not has_papers:
+            warning = ("We have no confirmed papers for this professor. Look at their "
+                       "website before you write.")
+        elif words(interest):
+            warning = ("None of this professor's papers mention your words. Look at "
+                       "their website before you write.")
+        else:
+            warning = ("This draft isn't about a paper yet. Say what you want to "
+                       "research first, and it will use a paper that matches.")
 
     body = (f"Dear Professor {last},\n\n{about}\n\n"
             "I've taken [relevant courses] and have experience with [skills]. "
