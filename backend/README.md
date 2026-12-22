@@ -9,4 +9,4 @@ Everything precomputed or served to the frontend. v1 is batch-first: the pipelin
 - `match/` — ranks professors for a student's interest, offline (BM25, stdlib only). Uses `data/professors_summarized.json`, else `professors_enriched.json`, else the roster alone, which can only match names and departments. Score it with `python3 -m backend.match.eval`; test it with `python3 -m unittest backend.match.tests.test_match`. See `docs/MATCHING_ENGINE.md`.
 - `draft/` — writes the outreach email around the paper that matched, offline and without AI. Everything it says about a paper is copied from the abstract. Test it with `python3 -m unittest backend.draft.tests.test_draft`.
 - `db/` — schema + storage (SQLite/Postgres) for professors, papers, summaries, tags.
-- `api/` — thin read API: match professors to a student's interests, serve summaries, generate the personalized email draft (the only runtime LLM call).
+- `api/` — read-only API for the website: search, one professor, and the email draft. Uses `match/` and `draft/`, makes no AI calls and only listens on this computer. Test it with `python3 -m unittest backend.api.tests.test_server`.

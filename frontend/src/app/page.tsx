@@ -1,69 +1,169 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Notice, Offline } from "@/components/notice";
+import { PaperLine } from "@/components/paper-line";
+import { SearchForm } from "@/components/search-form";
+import { type Matched, type Person, one, searchProfessors } from "@/lib/api";
 
-export default function Home() {
+const TOP = 5;
+
+const address = (person: Person, interest: string) =>
+  `/professors/${encodeURIComponent(person.id)}` +
+  (interest ? `?${new URLSearchParams({ q: interest })}` : "");
+
+/** The first of someone's titles, plus the department when it doesn't say so. */
+function place({ title, department }: Person) {
+  const first = title.split(";")[0].trim();
+  return first.includes(department)
+    ? first
+    : [first, department].filter(Boolean).join(", ");
+}
+
+function MatchRow({ match, interest }: { match: Matched; interest: string }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <li className="grid gap-x-10 gap-y-3 border-t border-line py-6 md:grid-cols-[17rem_1fr]">
+      <div>
+        <h3 className="font-display text-xl font-semibold">{match.name}</h3>
+        <p className="mt-1 text-sm text-muted">{place(match)}</p>
+        <Link
+          href={address(match, interest)}
+          className="mt-3 inline-block rounded-md border border-action px-4 py-2 text-sm font-semibold text-action hover:bg-action hover:text-on-action"
+        >
+          Draft an email<span className="sr-only"> to {match.name}</span>
+        </Link>
+      </div>
+      <div>
+        <p className="text-sm text-muted">
+          Mentions {match.matched_terms.join(", ")}
+        </p>
+        {match.papers.length > 0 ? (
+          <ul className="mt-2 space-y-2 leading-snug">
+            {match.papers.map((paper, i) => (
+              <li key={i}>
+                <PaperLine paper={paper} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-muted">
+            Only the name or department matches, not a paper.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        )}
+      </div>
+    </li>
+  );
+}
+
+function PersonList({
+  people,
+  interest,
+}: {
+  people: Person[];
+  interest: string;
+}) {
+  return (
+    <ul className="grid gap-x-10 sm:grid-cols-2">
+      {people.map((person) => (
+        <li key={person.id} className="border-t border-line py-3">
+          <Link
+            href={address(person, interest)}
+            className="font-medium hover:underline"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            {person.name}
+          </Link>
+          <p className="text-sm text-muted">{place(person)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const SECTION = "font-display text-2xl font-bold";
+const TOGGLE = "cursor-pointer py-4 font-semibold text-action";
+
+export default async function Home({ searchParams }: PageProps<"/">) {
+  const params = await searchParams;
+  const interest = one(params.q);
+  const school = one(params.school);
+  const department = one(params.department);
+  const found = await searchProfessors({ interest, school, department });
+
+  if (!found || found === "offline") return <Offline />;
+
+  const { matches, others } = found;
+  const rest = matches.slice(TOP);
+
+  return (
+    <main className="space-y-12 pt-6">
+      <SearchForm
+        interest={interest}
+        school={school}
+        department={department}
+        schools={found.schools}
+      />
+
+      {found.with_papers === 0 && (
+        <Notice title="The papers aren’t on this computer yet">
+          Until they are, a search can only match names and departments. The
+          project guide explains how to download them, under “How to run
+          everything”.
+        </Notice>
+      )}
+
+      {matches.length > 0 && (
+        <section>
+          <h2 className={`${SECTION} mb-5`}>
+            {matches.length > TOP
+              ? `Top ${TOP} matches`
+              : matches.length === 1
+                ? "1 match"
+                : `${matches.length} matches`}
+          </h2>
+          <ol>
+            {matches.slice(0, TOP).map((match) => (
+              <MatchRow key={match.id} match={match} interest={interest} />
+            ))}
+          </ol>
+          {rest.length > 0 && (
+            <details className="border-t border-line">
+              <summary className={TOGGLE}>
+                Show {rest.length} lower-ranked{" "}
+                {rest.length === 1 ? "match" : "matches"}
+              </summary>
+              <ol>
+                {rest.map((match) => (
+                  <MatchRow key={match.id} match={match} interest={interest} />
+                ))}
+              </ol>
+            </details>
+          )}
+        </section>
+      )}
+
+      {interest && matches.length === 0 && (
+        <Notice title="No professor’s papers use those words">
+          Try other words for the same topic, or the name of a method or
+          object. “Glaciers” finds more than “cold places”.
+        </Notice>
+      )}
+
+      {others.length > 0 &&
+        (matches.length > 0 ? (
+          <details className="border-t border-line">
+            <summary className={TOGGLE}>
+              Show {others.length} professors without a match
+            </summary>
+            <PersonList people={others} interest={interest} />
+          </details>
+        ) : (
+          <section>
+            <h2 className={`${SECTION} mb-5`}>
+              {others.length === found.total
+                ? `All ${found.total} professors`
+                : `${others.length} professors`}
+            </h2>
+            <PersonList people={others} interest={interest} />
+          </section>
+        ))}
+    </main>
   );
 }
