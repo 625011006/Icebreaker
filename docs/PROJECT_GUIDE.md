@@ -21,7 +21,7 @@ This file is the practical "how it works and how to run it" companion.
 
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
-- Roster for the School of Biological Sciences: 162 more current faculty across its five departments. Another 13 hold joint appointments and are listed under Physical Sciences. Papers and summaries have not been generated for this school yet.
+- Roster for the School of Biological Sciences: 161 more current faculty across its five departments. Another 14 hold joint appointments and are listed under Physical Sciences. Papers and summaries have not been generated for this school yet.
 - Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for the 177 professors with a usable paper (13 are flagged as too thin to ask about). Generated on your machine, not committed.

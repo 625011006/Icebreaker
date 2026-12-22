@@ -144,6 +144,16 @@ def test_dedupe() -> None:
     check("case-insensitive email dedupe", len(out), 2)
     check("first occurrence kept", out[0].department, "Math")
 
+    two_addresses = [
+        Professor("Elizabeth Bess", "elizabeth.bess@uci.edu", "Chemistry", "Physical Sciences"),
+        Professor("Elizabeth Bess", "enbess@uci.edu", "Molecular Biology and Biochemistry",
+                  "Biological Sciences"),
+    ]
+    check("known second address is the same person",
+          [p.email for p in dedupe(two_addresses)], ["elizabeth.bess@uci.edu"])
+    check("second address still used if it is the only one",
+          len(dedupe(two_addresses[1:])), 1)
+
 
 # Two active professors and two retired. The second active one has an adjunct
 # post elsewhere, which must not get them dropped.
