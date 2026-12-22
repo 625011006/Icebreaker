@@ -16,7 +16,7 @@ NO_MATCH, INITIAL_MATCH, FULL_MATCH = 0, 1, 2
 
 # Explicit pairs only. A prefix rule would also equate Jin/Jing and Paul/Paula.
 NICKNAMES = [
-    {"alex", "alexander", "sasha"}, {"andrew", "andy"},
+    {"agnes", "anyes"}, {"alex", "alexander", "sasha"}, {"andrew", "andy"},
     {"bill", "william", "will"}, {"bob", "rob", "robert"},
     {"chris", "christopher"}, {"dan", "daniel"}, {"dave", "david"},
     {"don", "donald"}, {"doug", "douglas"}, {"greg", "gregory"},
@@ -27,6 +27,9 @@ NICKNAMES = [
     {"ron", "ronald"}, {"steve", "steven", "stephen"}, {"tim", "timothy"},
     {"tom", "thomas"},
 ]
+
+# Names the UCI site spells differently from the professor's own papers.
+ROSTER_ALIASES = {"Paata Ivanisvilli": "Paata Ivanisvili"}
 
 PARTICLES = {"van", "von", "de", "der", "den", "la", "le", "del", "di"}
 
@@ -57,6 +60,7 @@ def parse_person(name: str, email: str = "") -> Person:
     publishes as England. The name alone cannot tell them apart; the email
     (lajaure1@ vs mark.england@) can.
     """
+    name = ROSTER_ALIASES.get(name, name)
     parts = tokens(name)
     if len(parts) < 2:
         return Person((), tuple(parts))

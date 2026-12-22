@@ -30,6 +30,7 @@ class Names(unittest.TestCase):
             ("Li Sheng Tseng", "lstseng", "Li-Sheng Tseng"),
             ("Li Sheng Tseng", "lstseng", "Lisheng Tseng"),
             ("Mu-chun Chen", "muchunc", "Mu-Chun Chen"),
+            ("Paata Ivanisvilli", "pivanisv", "Paata Ivanisvili"),
             ("Judit Romhanyi", "jromhany", "Romhányi, Judit"),
             ("Jenny Y. Yang", "j.yang", "Jennifer Y. Yang"),
             ("A. Richard Chamberlin", "richard.chamberlin", "Richard Chamberlin"),
@@ -59,7 +60,7 @@ def candidate(**kw):
 
 class Choose(unittest.TestCase):
     def pick(self, *cands, dept="Chemistry"):
-        return oe.choose({str(i): c for i, c in enumerate(cands)}, dept)
+        return oe.choose({str(i): c for i, c in enumerate(cands)}, oe.DEPT_FIELDS[dept])
 
     def test_accepts_confirmed_author(self):
         c = candidate()
@@ -85,12 +86,12 @@ class Choose(unittest.TestCase):
 
 
 def work(title="Paper", field="Chemistry", byline="James Smith", n=2, cites=5,
-         position="last", insts=(oe.UCI,), words=60):
-    others = [{"author": {"id": f"B{i}"}, "raw_author_name": f"Other {i}",
+         position="last", insts=(oe.UCI,), words=60, team="B", orcid=None):
+    others = [{"author": {"id": f"{team}{i}"}, "raw_author_name": f"Other {i}",
                "author_position": "first" if i == 0 else "middle", "institutions": []}
               for i in range(n - 1)]
     me = {"author": {"id": "A1", "display_name": byline}, "raw_author_name": byline,
-          "author_position": position,
+          "author_position": position, "raw_orcid": orcid,
           "institutions": [{"id": f"https://openalex.org/{i}"} for i in insts]}
     return {"title": title, "publication_year": 2024, "cited_by_count": cites,
             "type": "article", "primary_topic": {"field": {"display_name": field}},
@@ -117,6 +118,25 @@ class Resolve(unittest.TestCase):
         with mock.patch.object(oe, "openalex", side_effect=[[work()], papers]):
             r = oe.resolve(self.PROF)
         self.assertEqual((r["confidence"], r["notable"]["title"]), ("high", "Led"))
+
+    def test_namesakes_paper_in_a_mixed_profile_is_not_used(self):
+        """The Peter Li case: right profile, but it also holds a banker's papers."""
+        elsewhere = dict(insts=("I999",))
+        papers = [work("Namesake's", cites=99, team="Z", **elsewhere),
+                  work("Before UCI, same coauthor", cites=10, **elsewhere),
+                  work("At UCI", cites=1)]
+        with mock.patch.object(oe, "openalex", side_effect=[[work()], papers]):
+            r = oe.resolve(self.PROF)
+        self.assertEqual(r["notable"]["title"], "Before UCI, same coauthor")
+        with mock.patch.object(oe, "openalex", side_effect=[[work()]] + [papers[:1]] * 3):
+            r = oe.resolve(self.PROF)
+        self.assertEqual((r["confidence"], r["notable"]), ("medium", None))
+
+    def test_education_papers_count_only_for_teaching_faculty(self):
+        teaching = {**self.PROF, "title": "Associate Professor of Teaching"}
+        fields = Counter({oe.EDUCATION: 5})
+        self.assertTrue(oe.field_fits(fields, oe.expected_fields(teaching)))
+        self.assertFalse(oe.field_fits(fields, oe.expected_fields(self.PROF)))
 
     def test_shared_author_goes_to_the_exact_name(self):
         rows = [{"name": n, "openalex_id": "A1", "openalex_name": "Jin-Yi Yu",

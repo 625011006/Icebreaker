@@ -20,8 +20,10 @@ author is accepted only when all of these hold:
   3. Field: their papers are in fields the department works in.
   4. No rival: no second, distinct author passes the same tests.
 
-The paper is then chosen for an email: recent, cited, with a usable abstract,
-in the department's fields, and one the professor led where possible.
+OpenAlex profiles can still mix in papers by namesakes, so a paper is used only
+if it can be tied to the UCI person: a UCI byline, their verified ORCID, or a
+coauthor shared with such a paper. Among those we pick one that suits an email:
+recent, cited, with a usable abstract, and led by the professor where possible.
 
 confidence:
   high      - accepted author with a usable paper
@@ -36,6 +38,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -81,6 +84,10 @@ DEPT_FIELDS = {
         {"Earth and Planetary Sciences", "Environmental Science"},
         {"Agricultural and Biological Sciences", "Engineering"}),
 }
+
+# Teaching faculty often publish on education rather than on their department's
+# subject. This is an OpenAlex subfield, so work_field() reports it separately.
+EDUCATION = "Education"
 
 NOT_PAPERS = {"erratum", "retraction", "paratext", "dataset", "peer-review", "editorial"}
 WORK_FIELDS = ("id,title,publication_year,doi,cited_by_count,type,is_retracted,"
@@ -174,19 +181,44 @@ def _short_id(url: str) -> str:
     return url.rsplit("/", 1)[-1]
 
 
-def work_field(work: dict) -> str:
-    return ((work.get("primary_topic") or {}).get("field") or {}).get("display_name", "")
+def topic_field(topic: dict | None) -> str:
+    topic = topic or {}
+    if (topic.get("subfield") or {}).get("display_name") == EDUCATION:
+        return EDUCATION
+    return (topic.get("field") or {}).get("display_name", "")
 
 
-def field_fits(fields: Counter, dept: str) -> bool:
-    """Does a tally of paper fields look like this department?"""
-    if dept not in DEPT_FIELDS:
+def expected_fields(prof: dict) -> tuple[set, set] | None:
+    """(core, related) fields for this professor, or None if we cannot say."""
+    fields = DEPT_FIELDS.get(prof.get("department", ""))
+    if fields and re.search(r"teaching|lecturer|instructor", prof.get("title", ""), re.I):
+        return fields[0] | {EDUCATION}, fields[1]
+    return fields
+
+
+def field_fits(fields: Counter, expected: tuple[set, set] | None) -> bool:
+    """Does a tally of paper fields look like this professor's department?"""
+    if not expected:
         return True
-    core, related = DEPT_FIELDS[dept]
+    core, related = expected
     total = sum(n for f, n in fields.items() if f)
     in_core = sum(fields[f] for f in core)
     in_any = in_core + sum(fields[f] for f in related)
     return in_core > 0 and in_any / total >= MIN_FIELD_SHARE
+
+
+def at_uci(authorship: dict) -> bool:
+    return any(_short_id(i.get("id") or "") == UCI
+               for i in authorship.get("institutions") or [])
+
+
+def coauthors(work: dict, author_id: str) -> set[str]:
+    """Other authors, or nothing for huge collaborations, where sharing a
+    coauthor says little."""
+    authorships = work.get("authorships") or []
+    if len(authorships) > MAX_AUTHORS:
+        return set()
+    return {(a.get("author") or {}).get("id") for a in authorships} - {author_id, None}
 
 
 def uci_candidates(person) -> dict[str, dict]:
@@ -201,18 +233,20 @@ def uci_candidates(person) -> dict[str, dict]:
             author = a.get("author") or {}
             byline = a.get("raw_author_name") or author.get("display_name") or ""
             strength = match_byline(byline, person)
-            at_uci = any(_short_id(i.get("id") or "") == UCI
-                         for i in a.get("institutions") or [])
-            if not author.get("id") or strength == NO_MATCH or not at_uci:
+            if not author.get("id") or strength == NO_MATCH or not at_uci(a):
                 continue
             c = found.setdefault(author["id"], {
                 "id": author["id"], "name": author.get("display_name"),
                 "orcid": author.get("orcid"), "works": 0, "fields": Counter(),
-                "full_name": False, "middles": Counter(), "evidence": "UCI byline"})
+                "full_name": False, "middles": Counter(), "evidence": "UCI byline",
+                "coauthors": set(), "verified_orcids": set()})
             c["works"] += 1
-            c["fields"][work_field(w)] += 1
+            c["fields"][topic_field(w.get("primary_topic"))] += 1
             c["full_name"] |= strength == FULL_MATCH
             c["middles"][middle_initial(byline, person)] += 1
+            c["coauthors"] |= coauthors(w, author["id"])
+            if a.get("raw_orcid"):
+                c["verified_orcids"].add(_short_id(a["raw_orcid"]))
     for c in found.values():
         # A profile can hold full names that this page of results does not show.
         c["full_name"] |= match_byline(c["name"] or "", person) == FULL_MATCH
@@ -230,7 +264,7 @@ def orcid_lists_uci(orcid: str) -> bool:
     return False
 
 
-def orcid_candidates(person, dept: str) -> dict[str, dict]:
+def orcid_candidates(person, expected) -> dict[str, dict]:
     """People who have not published from UCI yet but list it on their ORCID."""
     found = {}
     # Plain words: quoted "..."~2 phrases return nothing on the authors endpoint.
@@ -241,13 +275,14 @@ def orcid_candidates(person, dept: str) -> dict[str, dict]:
             continue
         fields = Counter()
         for t in a.get("topics") or []:
-            fields[(t.get("field") or {}).get("display_name", "")] += t.get("count") or 1
-        listed = bool(a.get("orcid")) and field_fits(fields, dept) and orcid_lists_uci(a["orcid"])
+            fields[topic_field(t)] += t.get("count") or 1
+        listed = bool(a.get("orcid")) and field_fits(fields, expected) and orcid_lists_uci(a["orcid"])
         found[a["id"]] = {
             "id": a["id"], "name": a["display_name"], "orcid": a.get("orcid"),
             "works": a.get("works_count") or 0, "fields": fields, "full_name": True,
             "middles": Counter([middle_initial(a["display_name"], person)]),
-            "evidence": "ORCID employment" if listed else ""}
+            "evidence": "ORCID employment" if listed else "", "coauthors": set(),
+            "verified_orcids": {_short_id(a["orcid"])} if listed else set()}
     return found
 
 
@@ -260,7 +295,7 @@ def distinct_people(a: dict, b: dict) -> bool:
     return bool(ma and mb and not ma & mb)
 
 
-def choose(candidates: dict[str, dict], dept: str) -> tuple[dict | None, str]:
+def choose(candidates: dict[str, dict], expected) -> tuple[dict | None, str]:
     """The one acceptable candidate, or None with the reason."""
     if not candidates:
         return None, "no author with this name"
@@ -270,7 +305,7 @@ def choose(candidates: dict[str, dict], dept: str) -> tuple[dict | None, str]:
     named = [c for c in confirmed if c["full_name"]]
     if not named:
         return None, "only initials found, so the person is uncertain"
-    fitting = [c for c in named if field_fits(c["fields"], dept)]
+    fitting = [c for c in named if field_fits(c["fields"], expected)]
     if not fitting:
         return None, "same name at UCI, but in another field"
     best = max(fitting, key=lambda c: c["works"])
@@ -280,11 +315,11 @@ def choose(candidates: dict[str, dict], dept: str) -> tuple[dict | None, str]:
     return best, best["evidence"]
 
 
-def usable_paper(work: dict, author_id: str, person, dept: str) -> dict | None:
+def usable_paper(work: dict, author_id: str, person, expected) -> dict | None:
     """The professor's authorship on this paper, if the paper can carry an email."""
     if work.get("is_retracted") or not work.get("title") or work.get("type") in NOT_PAPERS:
         return None
-    if dept in DEPT_FIELDS and work_field(work) not in set.union(*DEPT_FIELDS[dept]):
+    if expected and topic_field(work.get("primary_topic")) not in expected[0] | expected[1]:
         return None
     abstract = reconstruct_abstract(work.get("abstract_inverted_index"))
     if len(abstract.split()) < MIN_ABSTRACT_WORDS:
@@ -301,8 +336,17 @@ def led(work: dict, authorship: dict) -> bool:
             or authorship.get("author_position") in ("first", "last"))
 
 
-def pick_paper(author_id: str, person, dept: str) -> dict | None:
+def tied_to_uci_person(papers: list[tuple[dict, dict]], author: dict) -> list[tuple[dict, dict]]:
+    """Drop papers that may belong to a namesake merged into the same profile."""
+    sure = [wa for wa in papers if at_uci(wa[1])
+            or _short_id(wa[1].get("raw_orcid") or "") in author["verified_orcids"]]
+    known = author["coauthors"].union(*(coauthors(w, author["id"]) for w, _ in sure))
+    return [wa for wa in papers if wa in sure or coauthors(wa[0], author["id"]) & known]
+
+
+def pick_paper(author: dict, person, expected) -> dict | None:
     """Most cited usable paper, preferring recent, then led by the professor."""
+    author_id = author["id"]
     base = f"author.id:{_short_id(author_id)},has_abstract:true"
     small = f"authors_count:<{MAX_AUTHORS + 1}"
     recent = f"publication_year:>{RECENT_SINCE - 1}"
@@ -310,7 +354,9 @@ def pick_paper(author_id: str, person, dept: str) -> dict | None:
         works = openalex("works", per_page=100, sort="cited_by_count:desc",
                          select=WORK_FIELDS + ",abstract_inverted_index",
                          filter=base + extra)
-        usable = [(w, a) for w in works if (a := usable_paper(w, author_id, person, dept))]
+        usable = tied_to_uci_person(
+            [(w, a) for w in works if (a := usable_paper(w, author_id, person, expected))],
+            author)
         if usable:
             work, authorship = max(usable, key=lambda wa: (
                 led(*wa), wa[0].get("cited_by_count") or 0))
@@ -322,6 +368,7 @@ def pick_paper(author_id: str, person, dept: str) -> dict | None:
                 "topics": [t.get("display_name") for t in (work.get("topics") or [])[:3]],
                 "abstract": reconstruct_abstract(work["abstract_inverted_index"])[:900],
                 "byline": authorship.get("raw_author_name"),
+                "uci_byline": at_uci(authorship),
                 "author_count": len(work["authorships"]),
                 "led_by_professor": led(work, authorship),
             }
@@ -330,7 +377,7 @@ def pick_paper(author_id: str, person, dept: str) -> dict | None:
 
 def resolve(prof: dict) -> dict:
     """Resolve one professor to an OpenAlex author + notable paper."""
-    dept = prof.get("department", "")
+    expected = expected_fields(prof)
     person = parse_person(prof["name"], prof.get("email", ""))
     result = {
         **prof,
@@ -340,10 +387,10 @@ def resolve(prof: dict) -> dict:
     }
 
     candidates = uci_candidates(person)
-    best, reason = choose(candidates, dept)
+    best, reason = choose(candidates, expected)
     if not best and reason != AMBIGUOUS:
-        others = orcid_candidates(person, dept)
-        best, other_reason = choose(others, dept)
+        others = orcid_candidates(person, expected)
+        best, other_reason = choose(others, expected)
         if best or not candidates:
             reason = other_reason
         candidates = {**others, **candidates}
@@ -352,10 +399,12 @@ def resolve(prof: dict) -> dict:
     if not best:
         result["confidence"] = "low" if candidates else "none"
         return result
+    if best["orcid"] and orcid_lists_uci(best["orcid"]):
+        best["verified_orcids"].add(_short_id(best["orcid"]))
     result.update(openalex_id=best["id"], openalex_name=best["name"],
                   orcid=best["orcid"], matched_works=best["works"],
                   uci_affiliated=True,
-                  notable=pick_paper(best["id"], person, dept))
+                  notable=pick_paper(best, person, expected))
     result["confidence"] = "high" if result["notable"] else "medium"
     return result
 
