@@ -18,56 +18,56 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAccount } from "@/lib/account";
 import type { Draft } from "@/lib/api";
-
-type Text = { subject: string; body: string };
-
-/** The student's saved version. Storage can be off, for example in private windows. */
-function readSaved(key: string): Text | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
-    return typeof saved?.subject === "string" && typeof saved?.body === "string"
-      ? saved
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, text: Text | null) {
-  try {
-    if (text) localStorage.setItem(key, JSON.stringify(text));
-    else localStorage.removeItem(key);
-  } catch {
-    // The draft still works. It just won't be there after a reload.
-  }
-}
+import {
+  type SavedDraft,
+  type Text,
+  readBrowserDraft,
+} from "@/lib/browser-storage";
+import { saveDraft } from "@/lib/drafts";
+import { hasAccounts } from "@/lib/supabase/keys";
 
 const noChanges = () => () => {};
 
 export function DraftEditor(props: { storageKey: string; draft: Draft }) {
-  // The server can't see saved edits, so the editor starts over in the browser.
+  // The server can't see saved edits, so the editor starts over once they are known.
   const inBrowser = useSyncExternalStore(
     noChanges,
     () => true,
     () => false,
   );
-  return <Editor key={String(inBrowser)} {...props} inBrowser={inBrowser} />;
+  const account = useAccount();
+  const ready = hasAccounts ? account.status === "ready" : inBrowser;
+  const stored = !ready
+    ? null
+    : hasAccounts
+      ? account.drafts.get(props.storageKey)
+      : readBrowserDraft(props.storageKey);
+  return (
+    <Editor
+      key={String(ready)}
+      {...props}
+      stored={stored ?? null}
+      // Typing before the account has loaded would be lost.
+      readOnly={hasAccounts && !ready}
+    />
+  );
 }
 
 function Editor({
   storageKey,
   draft,
-  inBrowser,
+  stored,
+  readOnly,
 }: {
   storageKey: string;
   draft: Draft;
-  inBrowser: boolean;
+  stored: SavedDraft | null;
+  readOnly: boolean;
 }) {
   const original = { subject: draft.subject, body: draft.body };
-  const [text, setText] = useState<Text>(
-    () => (inBrowser && readSaved(storageKey)) || original,
-  );
+  const [text, setText] = useState<Text>(stored ?? original);
   const [status, setStatus] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
@@ -88,13 +88,13 @@ function Editor({
   function change(next: Text) {
     setText(next);
     setStatus("");
-    save(storageKey, next);
+    saveDraft(storageKey, next);
   }
 
   function undo() {
     setText(original);
     setStatus("");
-    save(storageKey, null);
+    saveDraft(storageKey, null);
   }
 
   function goToBlank() {
@@ -166,6 +166,7 @@ function Editor({
           <Input
             id="subject"
             value={text.subject}
+            readOnly={readOnly}
             onChange={(e) => change({ ...text, subject: e.target.value })}
           />
         </div>
@@ -178,6 +179,7 @@ function Editor({
             ref={bodyRef}
             rows={18}
             value={text.body}
+            readOnly={readOnly}
             onChange={(e) => change({ ...text, body: e.target.value })}
             className="min-h-80 leading-relaxed"
           />

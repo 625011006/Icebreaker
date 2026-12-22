@@ -1,32 +1,21 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { toggleInAccount, useAccount } from "./account";
+import { SAVED_KEY, type SavedProfessor, parseSaved, store } from "./browser-storage";
+import { hasAccounts } from "./supabase/keys";
 
-/**
- * Saved professors live in this browser only, because the site has no accounts.
- * `q` is what the student was searching for, so opening a saved professor brings
- * back the same draft, with their edits.
- */
-export type SavedProfessor = {
-  id: string;
-  name: string;
-  department: string;
-  q: string;
-};
+export type { SavedProfessor };
 
-const KEY = "saved-professors";
+/** Starred professors in this browser. With accounts, only those from before. */
 const NONE: SavedProfessor[] = [];
-
 let current: SavedProfessor[] | null = null; // null until first read
 const listeners = new Set<() => void>();
 
 function read(): SavedProfessor[] {
   if (current) return current;
   try {
-    const found: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    current = Array.isArray(found)
-      ? found.filter((s) => typeof s?.id === "string" && typeof s?.name === "string")
-      : NONE;
+    current = parseSaved(localStorage.getItem(SAVED_KEY));
   } catch {
     current = NONE;
   }
@@ -38,7 +27,7 @@ function changed() {
 }
 
 function onOtherTab(event: StorageEvent) {
-  if (event.key !== KEY && event.key !== null) return;
+  if (event.key !== SAVED_KEY && event.key !== null) return;
   current = null;
   changed();
 }
@@ -53,16 +42,24 @@ function subscribe(listener: () => void) {
 }
 
 /** Newest first. Empty on the server, which can't see the browser's storage. */
-export const useSaved = () => useSyncExternalStore(subscribe, read, () => NONE);
+export const useBrowserSaved = () =>
+  useSyncExternalStore(subscribe, read, () => NONE);
 
-export function toggleSaved(professor: SavedProfessor) {
-  const before = read();
-  const without = before.filter((s) => s.id !== professor.id);
-  current = without.length < before.length ? without : [professor, ...before];
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    // Storage is off, for example in a private window: it lasts until a reload.
-  }
+export function setBrowserSaved(saved: SavedProfessor[]) {
+  current = saved;
+  store(SAVED_KEY, saved.length > 0 ? saved : null);
   changed();
 }
+
+function toggleInBrowser(professor: SavedProfessor) {
+  const before = read();
+  const without = before.filter((s) => s.id !== professor.id);
+  setBrowserSaved(
+    without.length < before.length ? without : [professor, ...before],
+  );
+}
+
+// `hasAccounts` never changes while the site runs, so these are plain choices.
+const useAccountSaved = () => useAccount().saved;
+export const useSaved = hasAccounts ? useAccountSaved : useBrowserSaved;
+export const toggleSaved = hasAccounts ? toggleInAccount : toggleInBrowser;

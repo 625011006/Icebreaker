@@ -1,0 +1,193 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { type SavedDraft, type SavedProfessor, draftKey, splitDraftKey } from "./browser-storage";
+import { supabaseInBrowser } from "./supabase/browser";
+
+/**
+ * What a signed-in student has saved, loaded once and then kept in step with
+ * their account. Every change shows at once and is sent in the background.
+ */
+export type Account = {
+  status: "loading" | "ready" | "failed";
+  saved: SavedProfessor[]; // newest first
+  drafts: ReadonlyMap<string, SavedDraft>;
+  /** What to tell the student when a change didn't reach the account. */
+  problem: string;
+};
+
+const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), problem: "" };
+const NOT_SAVED = "Your last change isn’t in your account yet.";
+const WAIT = 500; // milliseconds without typing before a draft is sent
+
+let account = EMPTY;
+let user = ""; // whose account it is
+let stars: Promise<unknown> = Promise.resolve(); // so quick clicks arrive in order
+let timer: ReturnType<typeof setTimeout> | undefined;
+let sending: Promise<void> | null = null;
+const unsent = new Map<string, SavedDraft | null>(); // null means delete it
+const listeners = new Set<() => void>();
+
+function set(change: Partial<Account>) {
+  account = { ...account, ...change };
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export const useAccount = () =>
+  useSyncExternalStore(subscribe, () => account, () => EMPTY);
+
+/** Loads the account the first time, and again after `reload` or a new sign-in. */
+export async function openAccount(id: string, reload = false) {
+  if (id === user && !reload) return;
+  if (id !== user) unsent.clear();
+  user = id;
+  set(EMPTY);
+  const supabase = supabaseInBrowser();
+  const [saved, drafts] = await Promise.all([
+    supabase
+      .from("saved_professors")
+      .select("id:professor_id, name, department, q")
+      .order("saved_at", { ascending: false }),
+    supabase
+      .from("drafts")
+      .select("professor_id, q, subject, body, original_subject, original_body")
+      .order("updated_at", { ascending: false }),
+  ]);
+  if (user !== id) return;
+  if (saved.error || drafts.error) return set({ status: "failed" });
+  set({
+    status: "ready",
+    saved: saved.data,
+    drafts: new Map(
+      drafts.data.map((row) => [
+        draftKey(row.professor_id, row.q),
+        {
+          subject: row.subject,
+          body: row.body,
+          ...(row.original_body !== null && {
+            original: { subject: row.original_subject ?? "", body: row.original_body },
+          }),
+        },
+      ]),
+    ),
+  });
+}
+
+const starRow = ({ id, name, department, q }: SavedProfessor) => ({
+  user_id: user,
+  professor_id: id,
+  name,
+  department,
+  q,
+});
+
+function draftRow(key: string, draft: SavedDraft) {
+  return {
+    user_id: user,
+    ...splitDraftKey(key),
+    subject: draft.subject,
+    body: draft.body,
+    original_subject: draft.original?.subject ?? null,
+    original_body: draft.original?.body ?? null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function toggleInAccount(professor: SavedProfessor) {
+  if (account.status !== "ready") return;
+  const before = account.saved;
+  const without = before.filter((s) => s.id !== professor.id);
+  const adding = without.length === before.length;
+  set({ saved: adding ? [professor, ...before] : without, problem: "" });
+  const row = starRow(professor);
+  stars = stars.then(async () => {
+    const table = supabaseInBrowser().from("saved_professors");
+    const { error } = await (adding
+      ? table.upsert(row, { onConflict: "user_id,professor_id", ignoreDuplicates: true })
+      : table.delete().match({ user_id: row.user_id, professor_id: row.professor_id }));
+    if (!error || user !== row.user_id) return;
+    // Put this one star back the way it was, and leave later clicks alone.
+    const others = account.saved.filter((s) => s.id !== professor.id);
+    set({
+      saved: adding ? others : [professor, ...others],
+      problem: `Couldn’t ${adding ? "save" : "remove"} ${professor.name}. Check your connection and try again.`,
+    });
+  });
+}
+
+export function saveDraftToAccount(key: string, draft: SavedDraft | null) {
+  if (account.status !== "ready") return;
+  const drafts = new Map(account.drafts);
+  if (draft) drafts.set(key, draft);
+  else drafts.delete(key);
+  unsent.set(key, draft);
+  set({ drafts });
+  clearTimeout(timer);
+  timer = setTimeout(sendDrafts, WAIT);
+}
+
+/** Sends drafts that are waiting. Those that fail stay in line for the next try. */
+export function sendDrafts(): Promise<void> {
+  clearTimeout(timer);
+  sending ??= sendAll().finally(() => {
+    sending = null;
+  });
+  return sending;
+}
+
+async function sendAll() {
+  while (unsent.size > 0) {
+    const [key, draft] = unsent.entries().next().value!;
+    const table = supabaseInBrowser().from("drafts");
+    const { error } = await (draft
+      ? table.upsert(draftRow(key, draft), { onConflict: "user_id,professor_id,q" })
+      : table.delete().match({ user_id: user, ...splitDraftKey(key) }));
+    if (error) return set({ problem: NOT_SAVED });
+    // It may have been edited again meanwhile, and then the newer text goes next.
+    if (unsent.get(key) === draft) unsent.delete(key);
+  }
+  if (account.problem === NOT_SAVED) set({ problem: "" });
+}
+
+export const hasUnsentDrafts = () => unsent.size > 0;
+
+/** Copies stars and drafts from this browser into the account. False if that failed. */
+export async function addToAccount(
+  saved: SavedProfessor[],
+  drafts: [string, SavedDraft][],
+): Promise<boolean> {
+  const supabase = supabaseInBrowser();
+  // What the account already has wins, so nothing in it is overwritten.
+  const results = await Promise.all([
+    saved.length > 0 &&
+      supabase.from("saved_professors").upsert(
+        // Oldest first and a moment apart, so the list keeps its order.
+        saved.map((s, i) => ({
+          ...starRow(s),
+          saved_at: new Date(Date.now() - i * 1000).toISOString(),
+        })),
+        { onConflict: "user_id,professor_id", ignoreDuplicates: true },
+      ),
+    drafts.length > 0 &&
+      supabase
+        .from("drafts")
+        .upsert(drafts.map(([key, draft]) => draftRow(key, draft)), {
+          onConflict: "user_id,professor_id,q",
+          ignoreDuplicates: true,
+        }),
+  ]);
+  if (results.some((result) => result && result.error)) return false;
+  await openAccount(user, true);
+  return account.status === "ready";
+}
+
+/** Adds one to today's count of searches or opened drafts. Nothing else is sent. */
+export function countUse(kind: "search" | "draft") {
+  // A missed count doesn't matter to the student, so a failure stays silent.
+  void supabaseInBrowser().rpc("count_usage", { kind }).then(() => {});
+}

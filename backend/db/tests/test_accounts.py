@@ -1,0 +1,153 @@
+"""Runs the Supabase migration on a throwaway PostgreSQL and checks who can see what.
+
+    python3 -m unittest backend.db.tests.test_accounts
+
+Needs PostgreSQL's own programs (initdb, pg_ctl, psql) and is skipped without them.
+It never touches a real Supabase project: the few parts of Supabase that the
+migration relies on are imitated below.
+"""
+
+import glob
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+MIGRATIONS = sorted((Path(__file__).parents[3] / "supabase" / "migrations").glob("*.sql"))
+ANA = "00000000-0000-0000-0000-00000000000a"
+BEN = "00000000-0000-0000-0000-00000000000b"
+
+# Supabase creates these before any migration runs. Its older projects also give
+# the website full access to every new table, so the test starts from that.
+SUPABASE = f"""
+create role anon nologin;
+create role authenticated nologin;
+create schema auth;
+create table auth.users (id uuid primary key, email text,
+  created_at timestamptz default now(), last_sign_in_at timestamptz);
+create function auth.uid() returns uuid language sql stable
+  as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+grant usage on schema public, auth to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;
+"""
+
+
+def program(name: str) -> str | None:
+    found = shutil.which(name)
+    return found or next(iter(sorted(glob.glob(f"/usr/lib/postgresql/*/bin/{name}"))), None)
+
+
+@unittest.skipUnless(all(map(program, ("initdb", "pg_ctl", "psql"))), "needs PostgreSQL")
+class Accounts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # PostgreSQL refuses to run as root, which is what containers use.
+        cls.as_user = ["runuser", "-u", "postgres", "--"] if os.geteuid() == 0 else []
+        cls.dir = tempfile.mkdtemp(prefix="pg", dir="/tmp")  # socket paths must be short
+        cls.addClassCleanup(shutil.rmtree, cls.dir, ignore_errors=True)
+        if cls.as_user:
+            shutil.chown(cls.dir, "postgres")
+        data = f"{cls.dir}/data"
+        cls.run_program("initdb", "-D", data, "-U", "postgres", "-A", "trust", "--no-sync")
+        cls.run_program("pg_ctl", "-D", data, "-w", "-l", f"{cls.dir}/log",
+                        "-o", f"-k {cls.dir} -c listen_addresses='' -c fsync=off", "start")
+        cls.addClassCleanup(cls.run_program, "pg_ctl", "-D", data, "-m", "immediate", "stop")
+        cls.sql(SUPABASE)
+        for file in MIGRATIONS:
+            cls.sql(file.read_text())
+
+    @classmethod
+    def run_program(cls, name, *args, **kwargs):
+        # Not captured: the server would keep the pipe open and this would never return.
+        subprocess.run([*cls.as_user, program(name), *args], check=True, cwd="/",
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+
+    @classmethod
+    def sql(cls, text: str) -> str:
+        done = subprocess.run(
+            [*cls.as_user, program("psql"), "-h", cls.dir, "-U", "postgres", "-qAtX",
+             "-v", "ON_ERROR_STOP=1"], input=text, capture_output=True, text=True, cwd="/")
+        if done.returncode:
+            raise PermissionError(done.stderr)
+        return done.stdout.strip()
+
+    def as_student(self, user: str | None, text: str) -> str:
+        """Run as the website does: signed in as `user`, or not signed in."""
+        role = "authenticated" if user else "anon"
+        return self.sql(f"set role {role}; set request.jwt.claim.sub = '{user or ''}'; {text}")
+
+    def setUp(self):
+        self.sql(f"""truncate auth.users cascade;
+            insert into auth.users (id, email, last_sign_in_at) values
+            ('{ANA}', 'ana@example.com', now()), ('{BEN}', 'ben@example.com', null);""")
+        self.as_student(ANA, f"""
+            insert into public.saved_professors (user_id, professor_id, name)
+              values ('{ANA}', 'ada-lovelace', 'Ada Lovelace');
+            insert into public.drafts (user_id, professor_id, subject, body)
+              values ('{ANA}', 'ada-lovelace', 'Hi', 'Hello');
+            select public.count_usage('search');
+            select public.count_usage('search');
+            select public.count_usage('draft');""")
+
+    TABLES = ("saved_professors", "drafts", "daily_usage")
+
+    def test_students_see_their_own_rows_and_nobody_elses(self):
+        for table in self.TABLES:
+            count = f"select count(*) from public.{table}"
+            self.assertEqual(self.as_student(ANA, count), "1", table)
+            self.assertEqual(self.as_student(BEN, count), "0", table)
+
+    def test_signed_out_visitors_reach_nothing(self):
+        for table in self.TABLES:
+            with self.assertRaisesRegex(PermissionError, "permission denied", msg=table):
+                self.as_student(None, f"select * from public.{table}")
+        for call in ("count_usage('search')", "delete_my_account()"):
+            with self.assertRaisesRegex(PermissionError, "permission denied", msg=call):
+                self.as_student(None, f"select public.{call}")
+
+    def test_a_student_cannot_write_as_someone_else(self):
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.as_student(BEN, f"""insert into public.saved_professors
+                (user_id, professor_id, name) values ('{ANA}', 'x', 'X')""")
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.as_student(ANA, f"update public.drafts set user_id = '{BEN}'")
+        self.as_student(BEN, "update public.drafts set body = 'changed'")
+        self.as_student(BEN, "delete from public.drafts; delete from public.saved_professors")
+        self.assertEqual(self.sql("select body from public.drafts"), "Hello")
+        self.assertEqual(self.sql("select count(*) from public.saved_professors"), "1")
+
+    def test_usage_is_counted_and_cannot_be_edited(self):
+        counts = "select searches, drafts_opened from public.daily_usage"
+        self.assertEqual(self.as_student(ANA, counts), "2|1")
+        with self.assertRaisesRegex(PermissionError, "permission denied"):
+            self.as_student(ANA, "update public.daily_usage set searches = 999")
+        with self.assertRaisesRegex(PermissionError, "Unknown kind"):
+            self.as_student(ANA, "select public.count_usage('other')")
+
+    def test_deleting_an_account_deletes_only_that_students_data(self):
+        self.as_student(BEN, "select public.count_usage('search')")
+        self.as_student(ANA, "select public.delete_my_account()")
+        self.assertEqual(self.sql("select email from auth.users"), "ben@example.com")
+        self.assertEqual(self.sql("select count(*) from public.saved_professors"), "0")
+        self.assertEqual(self.sql("select count(*) from public.drafts"), "0")
+        self.assertEqual(self.sql("select user_id from public.daily_usage"), BEN)
+
+    def test_the_owner_reports_add_up_and_are_hidden_from_students(self):
+        self.assertEqual(
+            self.sql("""select email, searches, drafts_opened, saved_professors, saved_drafts
+                        from private.users order by email"""),
+            "ana@example.com|2|1|1|1\nben@example.com|0|0|0|0")
+        self.assertEqual(
+            self.sql("""select sum(new_users), sum(active_users), sum(searches),
+                        sum(drafts_opened) from private.usage_by_day"""), "2|1|2|1")
+        for view in ("users", "usage_by_day"):
+            with self.assertRaisesRegex(PermissionError, "permission denied"):
+                self.as_student(ANA, f"select * from private.{view}")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -26,6 +26,7 @@ Working today:
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for 325 of the 328 professors with a usable paper (26 are flagged as too thin to ask about). The AI declined the other 3 (Sheryl Tsai, Grant MacGregor, Thomas Edward Lane); their drafts work without one. Generated on your machine, not committed.
 - A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email, and star professors to save them for later. It never sends anything.
+- Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors and drafts follow the student, and you can see sign-ups and daily use.
 
 Not built yet:
 - The other ~12 UCI schools (only Physical Sciences and Biological Sciences have roster adapters so far).
@@ -33,10 +34,10 @@ Not built yet:
   We found no author we could confirm is them.
 - The last 7 in Biological Sciences: James Emerson, Matthew Evans, Audrey Chen Lew, Star Lee, Chenghan Li, Huixin Xu, Guiyun Yan.
   Each has a possible author, but nothing that confirms it is the same person.
-- A real database, a public address for the website, and student onboarding (major, year).
+- A public address for the website, and student onboarding (major, year).
 
-There is no database yet.
-Everything is flat files (CSV and JSON) produced by scripts.
+The professor data has no database yet.
+It is flat files (CSV and JSON) produced by scripts.
 This is deliberate: we are proving the data before committing to a web stack.
 
 ## How the data pipeline works
@@ -77,6 +78,7 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
 - `backend/api/server.py` - answers the website's questions using the matching engine and the email drafts.
 - `frontend/` - the student-facing website.
+- `supabase/migrations/` - the database tables for accounts, saved professors, drafts and usage counts.
 - `start.py` - starts the website and the matching engine together.
 - `docs/PROJECT_GUIDE.md` - this file.
 

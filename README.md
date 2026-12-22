@@ -19,6 +19,7 @@ backend/     Python data pipeline (no web framework)
 data/         source + generated data (professors.csv, portal_catalogue.md, ...)
   api/          answers the website's questions, on this computer only
 frontend/     student-facing website (Next.js)
+supabase/     the database tables for accounts (sign-in is optional to set up)
 start.py      starts the website and the matching engine together
 docs/         project guide
 ```
@@ -49,6 +50,9 @@ python3 start.py
 
 Then open http://localhost:3000. Press Ctrl+C in Terminal to stop it. Only your own
 computer can open it, and it never sends email. It isn't online yet.
+
+To make students sign in and see who uses the site, follow
+[docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
 ## Status
 
