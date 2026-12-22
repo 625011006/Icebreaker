@@ -24,12 +24,13 @@ from __future__ import annotations
 from typing import Callable, Iterable
 
 from ..models import Professor
-from . import physical_sciences
+from . import biological_sciences, physical_sciences
 
 # name -> zero-arg-ish collector. Keep the key stable; it is written into the
 # per-adapter coverage report and is how you tell which portal regressed.
 ADAPTERS: dict[str, Callable[..., Iterable[Professor]]] = {
     "physical_sciences": physical_sciences.collect,
+    "bio_sci": biological_sciences.collect,
 }
 
 __all__ = ["ADAPTERS"]
