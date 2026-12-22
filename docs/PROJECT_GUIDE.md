@@ -137,7 +137,8 @@ Run the website (needs Node.js from https://nodejs.org):
 
 - OpenAlex rate limits.
   Without a key, OpenAlex allows about 100 searches a day per network, which is not enough for the roster. A free key allows about 1,000.
-  The script caches results, so re-runs are cheap. If the daily limit runs out it stops and marks the rest `unchecked`; rerun after midnight UTC.
+  The script saves every answer, compressed, in `data/.cache_openalex.db`, so re-runs are cheap. That takes about 0.16 MB per professor.
+  If you have the older `data/.cache_openalex.json`, the next run copies it over and leaves it in place; you can delete it after that run finishes. If the daily limit runs out it stops and marks the rest `unchecked`; rerun after midnight UTC.
 
 - New / junior faculty are the weak case.
   A professor who just started may have few papers in OpenAlex, so they land in low confidence with a thin summary until they publish.
