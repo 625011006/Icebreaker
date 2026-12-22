@@ -25,7 +25,7 @@ Working today:
 - Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for 325 of the 328 professors with a usable paper (26 are flagged as too thin to ask about). The AI declined the other 3 (Sheryl Tsai, Grant MacGregor, Thomas Edward Lane); their drafts work without one. Generated on your machine, not committed.
-- A website that runs on your own computer: say what you want to research, see matching professors and their papers, and edit a draft email. It never sends anything.
+- A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email, and star professors to save them for later. It never sends anything.
 
 Not built yet:
 - The other ~12 UCI schools (only Physical Sciences and Biological Sciences have roster adapters so far).
