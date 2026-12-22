@@ -23,12 +23,12 @@ Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
 - Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
+- AI-written summaries and questions for the 177 professors with a usable paper (33 are flagged as too thin to ask about). Generated on your machine, not committed.
 
 Not built yet:
 - The other ~13 UCI schools (only Physical Sciences has a roster adapter so far).
 - The last 5 professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
-- AI-written summaries (the summary/question generator - needs an Anthropic API key).
 - A real database, a website, and in-app sending.
 
 There is no database yet.
@@ -98,7 +98,7 @@ Get a free API key first (https://openalex.org/signup, then Settings > API key) 
 Generate grounded summaries (needs an Anthropic API key):
 
     pip install anthropic
-    export ANTHROPIC_API_KEY=sk-ant-...
+    # put ANTHROPIC_API_KEY=sk-ant-... in the .env file in the repo root
     python3 backend/summarize/generate_summaries.py 3   # test on 3 first
     python3 backend/summarize/generate_summaries.py     # then the full set
     # writes data/professors_summarized.json; about $0.60 for the roster (Sonnet, half-price batch), cached, resume-friendly
@@ -144,8 +144,7 @@ Hosting (free tier) and email (students send via `mailto:` from their own accoun
 2. Add more school adapters.
    Go from 1 school to all 14. See `data/portal_catalogue.md` for which are easy (have a JSON feed) versus hard (need more work). ICS/Computer Science is high value and one of the harder ones.
 
-3. Wire the AI summaries.
-   Plug in Claude Haiku to turn each professor's notable paper into a readable research summary plus one specific question. Needs an Anthropic API key. Grounded only on the real abstract, and flag rather than guess when there is nothing to ground on.
+3. Wire the AI summaries. Done for Physical Sciences with Claude Sonnet, grounded only on the real abstract. Rerun the script when a school is added.
 
 4. Build the app.
    Onboarding, matching, the professor detail view, the draft editor, and `mailto:` send. This is the last piece and the most standard - do it once the data is solid.
