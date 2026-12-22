@@ -110,7 +110,7 @@ Get a free API key first (https://openalex.org/signup, then Settings > API key) 
     # writes data/professors_enriched.json and .csv
     # optional: pass a number to only process the first N, e.g. `python3 ... 15`
 
-Before matching the new schools, free some disk space. For the first 340 professors the saved OpenAlex answers (`data/.cache_openalex.json`) take 631 MB, so 965 more would need about 1.8 GB on top. OpenAlex's free daily allowance ($1) should cover them in about two days, by rerunning the script after midnight UTC. Summaries would cost about $2.
+Before matching the new schools, have at least 1 GB of free disk space. The 965 new professors need about 0.3 GB: 0.16 GB of saved OpenAlex answers, 0.1 GB of results, and 0.06 GB to copy over the answers already saved. OpenAlex's free daily allowance ($1) should cover them in about two days, by rerunning the script after midnight UTC. Summaries would cost about $2.
 
 How well matching is likely to work differs by field. Engineering, computing, medicine, public health, economics and psychology publish mostly papers with abstracts, which OpenAlex covers well. Law, history, literature and the other humanities publish mostly books, often without an abstract, so expect many people there without a usable paper. In the arts most work is performances and exhibitions, so expect few matches.
 
