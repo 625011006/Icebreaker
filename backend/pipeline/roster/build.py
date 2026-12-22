@@ -56,13 +56,18 @@ def run_adapters(names: list[str], *, use_cache: bool) -> tuple[list[Professor],
             if prof.name.strip() and prof.email.strip():
                 usable.append(prof)
 
+        # Retired faculty are valid rows, just not people to email about joining
+        # a lab. Count them separately so they don't lower the coverage figure.
+        active = [prof for prof in usable if not prof.is_emeritus]
+
         stats[name] = {
             "status": "ok",
             "returned": len(rows),
             "usable": len(usable),
+            "emeritus": len(usable) - len(active),
             "problems": dict(problems),
         }
-        kept.extend(usable)
+        kept.extend(active)
 
     return kept, stats
 
@@ -99,6 +104,8 @@ def report(stats: dict, profs: list[Professor]) -> None:
         flag = "  <-- CHECK THIS" if returned and pct < 80 else ""
         print(f"  {name:<24} {usable:>4} usable / {returned:>4} returned "
               f"({pct:5.1f}%){flag}")
+        if s["emeritus"]:
+            print(f"      {s['emeritus']:>4} emeritus, left out of the roster")
         for problem, count in sorted(s["problems"].items()):
             print(f"      {count:>4} {problem}")
 

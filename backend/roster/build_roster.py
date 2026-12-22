@@ -31,6 +31,10 @@ from dataclasses import dataclass, asdict, field
 from pathlib import Path
 from typing import Iterable
 
+# This file is run as a script, so the repo root isn't on the import path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from backend.pipeline.roster.models import is_emeritus_title  # noqa: E402
+
 CONTACT = "matthyl7@uci.edu"  # politeness identifier sent to public APIs
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@uci\.edu")
@@ -181,8 +185,10 @@ def build() -> list[Professor]:
     for name, fn in ADAPTERS.items():
         try:
             got = list(fn())
-            print(f"[{name}] {len(got)} professors", file=sys.stderr)
-            profs.extend(got)
+            active = [p for p in got if not is_emeritus_title(p.title)]
+            print(f"[{name}] {len(active)} professors "
+                  f"({len(got) - len(active)} emeritus left out)", file=sys.stderr)
+            profs.extend(active)
         except Exception as exc:  # keep going; one bad portal shouldn't kill the run
             print(f"[{name}] FAILED: {exc}", file=sys.stderr)
     return profs
