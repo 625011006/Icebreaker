@@ -9,10 +9,16 @@ and the title buried under `collection-fprofile_titles`. Run with:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
+from unittest import mock
 
+from ..adapters import ADAPTERS
+from ..adapters import biological_sciences as bio
 from ..adapters import physical_sciences as ps
 from ..build import dedupe
+from ..fetch import FetchError
 from ..models import CSV_COLUMNS, Professor, find_uci_email, strip_tags
 
 FAILURES: list[str] = []
@@ -137,12 +143,118 @@ def test_dedupe() -> None:
     check("first occurrence kept", out[0].department, "Math")
 
 
+def _bio_card(name, kind, title, dept, email="", research="") -> str:
+    """One directory card, trimmed from a real www.bio.uci.edu response. Kept:
+    the entity-obfuscated mailto, the void <img>, the self-closing svg <path/>,
+    and the research block that reuses the department's CSS class."""
+    slug = name.lower().replace(" ", "-")
+    url = f"https://www.bio.uci.edu/academics/faculty/faculty-directory/{slug}/"
+    email_html = f"""
+          <div class="ucibiosci-faculty-email" data-email="{email}">
+            <a class="ucibiosci-email-link" href="mailto:&#107;&#46;&#120;ue&#64;&#117;c&#105;.edu">{email}</a>
+            <button type="button" aria-label="Copy email address {email}">
+              <svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2z"/></svg>
+            </button>
+          </div>""" if email else ""
+    research_html = f"""
+      <div class="ucibiosci-faculty-research">
+        <div class="ucibiosci-faculty-line">
+          <div class="txt-upper ucibiosci-faculty-research-line">Research Area:</div>
+          {research}        </div>
+      </div>""" if research else ""
+    return f"""
+    <article class="ucibiosci-faculty-card is-horizontal">
+      <a class="ucibiosci-faculty-media" href="{url}">
+          <img width="210" height="240" src="x.jpg" class="ucibiosci-faculty-thumb">
+      </a>
+      <div class="ucibiosci-faculty-body">
+          <div class="ucibiosci-faculty-line ucibiosci-faculty-type">
+            {kind}          </div>
+        <h2 class="ucibiosci-faculty-name">
+          <a href="{url}" target="_blank">
+            {name}          </a>
+        </h2>
+          <div class="ucibiosci-faculty-line ucibiosci-faculty-title">
+            {title}          </div>
+          <div class="ucibiosci-faculty-line">
+            {dept}          </div>{email_html}
+      </div>{research_html}
+    </article>"""
+
+
+# People are made up; the combinations of fields are ones the portal contains.
+BIO_PAGES = [
+    {"found": 5, "max_pages": 2, "html": '<div class="ucibiosci-faculty-grid">' + "".join([
+        _bio_card("Core Person", "Core Faculty / Joint Appointees", "Associate Professor",
+                  "Developmental and Cell Biology / Systems Biology", "core@uci.edu",
+                  "AI and Biology; Development, Genetics, and Genome Regulation"),
+        _bio_card("Una O’Example, PhD", "Core Faculty", "Chair &amp; Professor",
+                  "Neurobiology and Behavior", "una@uci.edu"),
+        _bio_card("Retired Person", "Emeritus Faculty", "Distinguished Professor",
+                  "Ecology and Evolutionary Biology", "retired@gmail.com"),
+    ]) + "</div>"},
+    {"found": 5, "max_pages": 2, "html": '<div class="ucibiosci-faculty-grid">' + "".join([
+        _bio_card("Former Person", "Previous Faculty", "Previous Faculty, 2004 – 2012",
+                  "Molecular Biology and Biochemistry"),
+        _bio_card("Last Person", "Emeritus Faculty", "Professor Emerita",
+                  "Molecular Biology and Biochemistry", "last@uci.edu"),
+    ]) + "</div>"},
+]
+
+
+def _bio_collect(pages: list) -> list[Professor]:
+    with mock.patch.object(bio, "fetch_json", side_effect=pages):
+        return list(bio.collect())
+
+
+def test_biological_sciences() -> None:
+    print("\nbiological sciences")
+    check("adapter registered", ADAPTERS.get("bio_sci"), bio.collect)
+
+    profs = _bio_collect(BIO_PAGES)
+    check("reads every page, skipping previous faculty", [p.name for p in profs],
+          ["Core Person", "Una O'Example", "Retired Person", "Last Person"])
+    core, una, retired, last = profs
+    check("email comes from data-email", core.email, "core@uci.edu")
+    check("first department used, research area ignored",
+          core.department, "Developmental and Cell Biology")
+    check("all departments kept in extra", core.extra["departments"],
+          ["Developmental and Cell Biology", "Systems Biology"])
+    check("profile link", core.profile_url,
+          "https://www.bio.uci.edu/academics/faculty/faculty-directory/core-person/")
+    check("degree does not become the last name", una.last_name, "O'Example")
+    check("entities decoded in title", una.title, "Chair & Professor")
+    check("clean row has no errors", una.validation_errors(), [])
+    check("emeritus status added when the title omits it",
+          retired.title, "Distinguished Professor; Emeritus Faculty")
+    check("title that already says emerita is unchanged", last.title, "Professor Emerita")
+    check("non-UCI address left blank", retired.email, "")
+
+    broken = BIO_PAGES[1]["html"].replace("</h2>", "<div>", 1)
+    check("broken markup in one card does not affect the next",
+          bio._parse_cards(broken)[1]["department"], "Molecular Biology and Biochemistry")
+
+    try:
+        _bio_collect([{"found": 0, "max_pages": 0, "html": "<div></div>"}])
+        raised = False
+    except FetchError:
+        raised = True
+    check("a page without cards is an error, not an empty school", raised, True)
+
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        _bio_collect([{**BIO_PAGES[0], "max_pages": 1}])
+    check("warns when fewer people are read than reported",
+          "reports 5 people but 3" in err.getvalue(), True)
+
+
 if __name__ == "__main__":
     test_email_not_corrupted_by_newline()
     test_title_and_department()
     test_csv_schema_unchanged()
     test_validation()
     test_dedupe()
+    test_biological_sciences()
 
     print("\n" + "=" * 50)
     if FAILURES:

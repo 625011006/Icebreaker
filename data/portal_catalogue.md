@@ -16,7 +16,7 @@ Legend:
 |---|---|---|---|
 | Physical Sciences | ps.uci.edu | **DONE** | WP REST `/wp/v2/fprofile`, 271 profiles, email in `acf.fprofile_cinfo`. Covers Math, Physics & Astronomy, Chemistry, Earth System Science. |
 | Info & Computer Sciences (ICS/CS) | ics.uci.edu / www.ics.uci.edu | **SPA/OTHER + BOT-RESTRICTED** | Modern `ics.uci.edu` is WordPress but exposes **no** people custom-post-type. Legacy `www.ics.uci.edu/faculty/` has ~18 emails in static HTML but returns "Access Restricted" on repeat hits - needs a careful, low-rate adapter. Highest-value dept for this product; prioritize. |
-| Biological Sciences | bio.uci.edu | **TODO (WP-ish)** | First pass saw a WP API but not confirmed to carry emails. Re-investigate the correct CPT. |
+| Biological Sciences | www.bio.uci.edu | **DONE** | Emails are not in the WP REST post type (`ucibiosci_faculty` has empty ACF) or on profile pages. The directory page's own endpoint `/wp-json/ucibiosci/v1/faculty` returns HTML cards with title, department and email. 244 people as of 2026-12-22: 175 current, 59 emeritus, 10 previous faculty (skipped, no email). Covers all five departments. |
 | Public Health | publichealth.uci.edu | **API-NO-EMAIL** | WP `/wp/v2/cpsc_directory`, ~160 items, but email not in default fields. Needs ACF exposure or profile-page follow-up. |
 | Pharmacy | pharmsci.uci.edu | **TODO (WP-ish)** | WP `/wp/v2/cpsc_directory`, ~76 items; confirm email field. |
 | Nursing | nursing.uci.edu | **TODO (WP-ish)** | `/wpcom/v2/profile` seen; confirm faculty + email. |
