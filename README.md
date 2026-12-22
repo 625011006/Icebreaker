@@ -12,7 +12,7 @@ whole thing works, current status, and the roadmap.
 backend/     Python data pipeline (no web framework)
   roster/       build the faculty list + emails from UCI school sites
   enrich/       join each professor to their research (OpenAlex)
-  summarize/    generate grounded summaries + questions (Claude Haiku)
+  summarize/    generate grounded summaries + questions (Claude Sonnet)
   match/        rank professors for a student's interest
   draft/        write the email around the paper that matched
   demo/         CLI: interest -> matched professors + drafted email

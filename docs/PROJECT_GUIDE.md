@@ -66,7 +66,7 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `data/professors_summarized.json` - enriched data plus grounded AI summaries. Generated, git-ignored.
 - `backend/roster/build_roster.py` - builds the roster from UCI school sites. One adapter per school; only Physical Sciences is done.
 - `backend/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
-- `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Haiku.
+- `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Sonnet.
 - `backend/match/` - the matching engine: ranks professors for a research interest.
 - `backend/draft/email_draft.py` - writes the email around the paper that matched. No AI needed; it uses the AI-written question when there is one for that same paper.
 - `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
@@ -101,7 +101,7 @@ Generate grounded summaries (needs an Anthropic API key):
     export ANTHROPIC_API_KEY=sk-ant-...
     python3 backend/summarize/generate_summaries.py 3   # test on 3 first
     python3 backend/summarize/generate_summaries.py     # then the full set
-    # writes data/professors_summarized.json; cheap (Haiku), cached, resume-friendly
+    # writes data/professors_summarized.json; about $0.60 for the roster (Sonnet, half-price batch), cached, resume-friendly
 
 Try the discovery demo (any research interest):
 
