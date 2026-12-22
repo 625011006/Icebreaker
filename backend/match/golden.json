@@ -1,0 +1,268 @@
+[
+  {
+    "query": "nonlinear PDE image denoising",
+    "expected": [
+      "Patrick Q. Guidotti"
+    ],
+    "note": "specific; phrase from the build plan",
+    "sources": [
+      "https://www.math.uci.edu/~gpatrick/pubs.html"
+    ]
+  },
+  {
+    "query": "something with space",
+    "expected": [
+      "Kevork N. Abazajian",
+      "Aaron J. Barth",
+      "Steven W. Barwick",
+      "David A. Buote",
+      "Michael Cooper",
+      "Asantha R. Cooray",
+      "Manoj Kaplinghat",
+      "David P. Kirkby",
+      "Simona Murgia",
+      "Paul Robertson",
+      "Aomawa L Shields",
+      "Tammy Ann Smecker-Hane",
+      "Virginia L. Trimble"
+    ],
+    "note": "vague; any listed astrophysics faculty counts",
+    "sources": [
+      "https://www.physics.uci.edu/research/astrocosmo"
+    ]
+  },
+  {
+    "query": "chemistry but with coding",
+    "expected": [
+      "Filipp Ulrich Furche",
+      "Kieron Burke"
+    ],
+    "note": "interdisciplinary; computational chemistry",
+    "sources": [
+      "https://ffgroup.chem.uci.edu/",
+      "https://dft.uci.edu/projects.php"
+    ]
+  },
+  {
+    "query": "using computers to predict the climate",
+    "expected": [
+      "Charles S. Zender",
+      "Mark Ross England",
+      "Jane Wilson Baldwin",
+      "Henri Francois Drake",
+      "Jin Yi Yu"
+    ],
+    "note": "interdisciplinary; climate modeling",
+    "sources": [
+      "https://www.ess.uci.edu/climate-system-dynamics"
+    ]
+  },
+  {
+    "query": "how fast are the ice sheets melting",
+    "expected": [
+      "Eric Rignot",
+      "Isabella Velicogna",
+      "Mark Ross England"
+    ],
+    "note": "",
+    "sources": [
+      "https://www.ess.uci.edu/cryosphere-and-sea-level-rise"
+    ]
+  },
+  {
+    "query": "finding planets around other stars that could have life",
+    "expected": [
+      "Aomawa L Shields",
+      "Paul Robertson"
+    ],
+    "note": "vocabulary gap: exoplanets, habitability",
+    "sources": [
+      "https://www.physics.uci.edu/research/astrocosmo"
+    ]
+  },
+  {
+    "query": "dark matter",
+    "expected": [
+      "Kevork N. Abazajian",
+      "David A. Buote",
+      "Manoj Kaplinghat",
+      "David P. Kirkby",
+      "Simona Murgia"
+    ],
+    "note": "short keyword query",
+    "sources": [
+      "https://www.physics.uci.edu/research/astrocosmo"
+    ]
+  },
+  {
+    "query": "black holes",
+    "expected": [
+      "Aaron J. Barth"
+    ],
+    "note": "short keyword query",
+    "sources": [
+      "https://www.physics.uci.edu/research/astrocosmo"
+    ]
+  },
+  {
+    "query": "air pollution and wildfire smoke",
+    "expected": [
+      "Sergey Nizkorodov",
+      "Manabu Shiraiwa",
+      "Annmarie Carlton",
+      "James Smith"
+    ],
+    "note": "source lists AirUCI members, not each person's topic",
+    "sources": [
+      "https://airuci.uci.edu/sites/default/files/BrochureORU_2025_bifold_0.pdf"
+    ]
+  },
+  {
+    "query": "making new antibiotics",
+    "expected": [
+      "James Nowick"
+    ],
+    "note": "",
+    "sources": [
+      "https://webapps.ps.uci.edu/news/2728"
+    ]
+  },
+  {
+    "query": "I want to work on fusion energy",
+    "expected": [
+      "Zhihong Lin",
+      "Laszlo Bardoczi",
+      "Toshiki Tajima"
+    ],
+    "note": "source lists the plasma group, not each person's topic",
+    "sources": [
+      "https://www.physics.uci.edu/research/plasma"
+    ]
+  },
+  {
+    "query": "turning sunlight into fuel or electricity",
+    "expected": [
+      "Shane Ardo",
+      "Matthew D. Law"
+    ],
+    "note": "vocabulary gap: photovoltaics, photocatalysis",
+    "sources": [
+      "https://ps.uci.edu/category/research-areas/solar-energy"
+    ]
+  },
+  {
+    "query": "the math behind machine learning and big data",
+    "expected": [
+      "Roman Vershynin",
+      "Anna Ma",
+      "Jack Xin"
+    ],
+    "note": "UNVERIFIED: Ma and Xin are from general knowledge",
+    "sources": [
+      "https://www.math.uci.edu/node/36257"
+    ]
+  },
+  {
+    "query": "using math to understand how cancer grows",
+    "expected": [
+      "John S. Lowengrub",
+      "Qing Nie",
+      "Jun Allard",
+      "German A. Enciso Ruiz",
+      "Jack Xin"
+    ],
+    "note": "interdisciplinary; source lists the math-of-disease group",
+    "sources": [
+      "https://ps.uci.edu/category/research-areas/math-disease",
+      "https://www.math.uci.edu/~lowengrb/RESEARCH/tumor.php"
+    ]
+  },
+  {
+    "query": "number theory and cryptography",
+    "expected": [
+      "Nathan Kaplan",
+      "Alexandra Florea"
+    ],
+    "note": "specific; source lists the group, not each person's topic",
+    "sources": [
+      "https://www.math.uci.edu/research/algebra-and-number-theory",
+      "https://en.wikipedia.org/wiki/Alice_Silverberg"
+    ]
+  },
+  {
+    "query": "neutrinos",
+    "expected": [
+      "Jianming Bian",
+      "Juan Pedro Ochoa Ricoux",
+      "Steven W. Barwick",
+      "Kevork N. Abazajian"
+    ],
+    "note": "plural form; papers often say 'neutrino'",
+    "sources": [
+      "https://webapps.ps.uci.edu/news/3395",
+      "https://www.physics.uci.edu/node/13286",
+      "https://www.physics.uci.edu/research/astrocosmo"
+    ]
+  },
+  {
+    "query": "graphene and other 2D materials",
+    "expected": [
+      "Javier D. Sanchez-Yamagishi",
+      "Luis A Jauregui Paredes",
+      "Jing Xia",
+      "Ilya N. Krivorotov",
+      "Ruqian Wu",
+      "Xiaoqing Pan"
+    ],
+    "note": "",
+    "sources": [
+      "https://www.physics.uci.edu/node/13583"
+    ]
+  },
+  {
+    "query": "how forests and soil store carbon",
+    "expected": [
+      "James T. Randerson",
+      "Michael L. Goulden",
+      "Susan E Trumbore",
+      "Claudia Czimczik"
+    ],
+    "note": "",
+    "sources": [
+      "https://www.ess.uci.edu/land-ecosystems-and-land-use-change"
+    ]
+  },
+  {
+    "query": "ocean plankton and marine microbes",
+    "expected": [
+      "Adam C. Martiny",
+      "Katherine Mackey",
+      "Jefferson K. Moore"
+    ],
+    "note": "",
+    "sources": [
+      "https://www.ess.uci.edu/marine-ecosystems-and-biogeochemistry"
+    ]
+  },
+  {
+    "query": "glowing molecules to see inside living cells",
+    "expected": [
+      "Jennifer A. Prescher"
+    ],
+    "note": "vocabulary gap: bioluminescence imaging",
+    "sources": [
+      "https://ps.uci.edu/node/332"
+    ]
+  },
+  {
+    "query": "microscopes that can see single atoms",
+    "expected": [
+      "Xiaoqing Pan",
+      "Houlin Xin"
+    ],
+    "note": "UNVERIFIED: Xin is from general knowledge; name spelled as in the roster",
+    "sources": [
+      "https://engineering.uci.edu/node/3774"
+    ]
+  }
+]
