@@ -189,6 +189,10 @@ def main() -> None:
     done = previous_summaries()
     for prof in profs:
         prof["summary"] = done.get((prof["email"], (prof.get("notable") or {}).get("title")))
+    if OUT.exists():
+        # Matching reads OUT before IN, so new paper data must reach OUT even when
+        # nobody needs a new summary or the batch below fails.
+        OUT.write_text(json.dumps(profs, indent=2))
     by_id = {custom_id(p): p for p in profs if can_summarize(p)}
 
     batch_id = args.batch
