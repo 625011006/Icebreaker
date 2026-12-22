@@ -16,14 +16,14 @@ export function PaperLine({ paper }: { paper: Paper }) {
           href={paper.url}
           target="_blank"
           rel="noreferrer"
-          className="underline decoration-line underline-offset-4 hover:decoration-current"
+          className="underline decoration-border underline-offset-4 hover:decoration-current"
         >
           {title}
         </a>
       ) : (
         title
       )}
-      {paper.year && <span className="text-muted"> ({paper.year})</span>}
+      {paper.year && <span className="text-muted-foreground"> ({paper.year})</span>}
     </>
   );
 }

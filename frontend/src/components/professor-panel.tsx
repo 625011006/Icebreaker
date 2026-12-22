@@ -1,9 +1,13 @@
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import type { ProfessorDetail } from "@/lib/api";
 import { DraftEditor } from "./draft-editor";
 import { PaperLine } from "./paper-line";
 import { StarButton } from "./star-button";
-
-const TOGGLE = "cursor-pointer py-3 font-semibold text-action";
 
 /** The open professor: the draft first, and the background folded away below. */
 export function ProfessorPanel({
@@ -24,7 +28,7 @@ export function ProfessorPanel({
         </h1>
         <StarButton withLabel professor={{ id, name, department, q: interest }} />
       </div>
-      <p className="mt-2 text-muted">
+      <p className="mt-2 text-muted-foreground">
         {[
           professor.title,
           professor.title.includes(department) ? "" : department,
@@ -39,7 +43,7 @@ export function ProfessorPanel({
               href={professor.profile_url}
               target="_blank"
               rel="noreferrer"
-              className="text-action underline underline-offset-4"
+              className="text-primary underline underline-offset-4"
             >
               UCI profile
             </a>
@@ -64,37 +68,43 @@ export function ProfessorPanel({
         />
       </div>
 
-      <div className="mt-10 divide-y divide-line border-y border-line">
+      <Accordion type="multiple" className="mt-10 border-y">
         {about?.abstract && (
-          <details>
-            <summary className={TOGGLE}>The paper’s abstract</summary>
-            <p className="max-w-prose pb-5 leading-relaxed">{about.abstract}</p>
-          </details>
+          <AccordionItem value="abstract">
+            <AccordionTrigger>The paper’s abstract</AccordionTrigger>
+            <AccordionContent className="max-w-prose leading-relaxed">
+              {about.abstract}
+            </AccordionContent>
+          </AccordionItem>
         )}
         {papers.length > 1 && (
-          <details>
-            <summary className={TOGGLE}>
+          <AccordionItem value="papers">
+            <AccordionTrigger>
               All {papers.length} matching papers
-            </summary>
-            <ul className="space-y-3 pb-5 leading-snug">
-              {papers.map((paper, i) => (
-                <li key={i}>
-                  <PaperLine paper={paper} />
-                </li>
-              ))}
-            </ul>
-          </details>
+            </AccordionTrigger>
+            <AccordionContent>
+              <ul className="space-y-3 leading-snug">
+                {papers.map((paper, i) => (
+                  <li key={i}>
+                    <PaperLine paper={paper} />
+                  </li>
+                ))}
+              </ul>
+            </AccordionContent>
+          </AccordionItem>
         )}
         {summary && (
-          <details>
-            <summary className={TOGGLE}>A recent project, summarized</summary>
-            <p className="max-w-prose leading-relaxed">{summary}</p>
-            <p className="max-w-prose pt-2 pb-5 text-sm text-muted">
-              Written by AI from the abstract of “{professor.summary_paper}”.
-            </p>
-          </details>
+          <AccordionItem value="summary">
+            <AccordionTrigger>A recent project, summarized</AccordionTrigger>
+            <AccordionContent className="max-w-prose space-y-2 leading-relaxed">
+              <p>{summary}</p>
+              <p className="text-sm text-muted-foreground">
+                Written by AI from the abstract of “{professor.summary_paper}”.
+              </p>
+            </AccordionContent>
+          </AccordionItem>
         )}
-      </div>
+      </Accordion>
     </article>
   );
 }

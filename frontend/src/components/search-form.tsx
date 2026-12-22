@@ -1,5 +1,9 @@
 import Form from "next/form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { View } from "@/lib/links";
+import { cn } from "@/lib/utils";
 
 /** Large on its own, and smaller once a professor is open below it. */
 export function SearchForm({ view }: { view: View }) {
@@ -10,37 +14,35 @@ export function SearchForm({ view }: { view: View }) {
       {view.department && (
         <input type="hidden" name="department" value={view.department} />
       )}
-      <label
+      <Label
         htmlFor="q"
-        className={
-          small
-            ? "text-sm font-semibold"
-            : "font-display text-3xl font-bold tracking-tight sm:text-5xl"
-        }
+        className={cn(
+          !small &&
+            "font-display text-3xl leading-tight font-bold tracking-tight sm:text-5xl",
+        )}
       >
         I want to research
-      </label>
+      </Label>
       <div
-        className={`flex flex-col gap-4 sm:flex-row sm:items-end ${small ? "" : "mt-3"}`}
+        className={cn(
+          "flex flex-col gap-4 sm:flex-row sm:items-end",
+          small ? "mt-1" : "mt-3",
+        )}
       >
-        <input
+        <Input
           id="q"
           name="q"
           defaultValue={view.q}
           maxLength={300}
           autoComplete="off"
           placeholder="how fast ice sheets melt"
-          className={`w-full min-w-0 flex-1 border-b-4 border-marker bg-transparent font-display placeholder:text-muted/70 focus-visible:border-action focus-visible:outline-none ${
-            small ? "py-1 text-xl" : "py-2 text-2xl sm:text-3xl"
-          }`}
+          // An underline like a highlighter's, in place of the usual box.
+          className={cn(
+            "h-auto flex-1 rounded-none border-0 border-b-4 border-marker px-0 font-display placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-0",
+            small ? "py-1 text-xl" : "py-2 text-2xl sm:text-3xl",
+          )}
         />
-        <button
-          className={`shrink-0 rounded-md bg-action font-semibold text-on-action ${
-            small ? "h-10 px-4 text-sm" : "h-12 px-6"
-          }`}
-        >
-          Find professors
-        </button>
+        <Button size={small ? "default" : "lg"}>Find professors</Button>
       </div>
     </Form>
   );
