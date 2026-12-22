@@ -30,9 +30,17 @@ NICKNAMES = [
 
 # Names the UCI site spells differently from the professor's own papers.
 ROSTER_ALIASES = {
+    "Chenyang Sunny Jiang": "Sunny C. Jiang",
+    "Christine Suetterlin": "Christine Sütterlin",
+    "Eman Azizi": "Emanuel Azizi",
+    # As plain "Grace Lee" this found a different Grace Lee at UCI.
+    "Grace Lee": "Yuh Chwen G. Lee",
     "Houlin Xin": "Huolin Xin",
+    "Liz Chrastil": "Elizabeth R. Chrastil",
+    "Nick Baker": "Nicholas E. Baker",
     "Paata Ivanisvilli": "Paata Ivanisvili",
     "Seu Sim": "Seunghyun Sim",
+    "Sheryl Tsai": "Shiou-Chuan Tsai",
 }
 
 PARTICLES = {"van", "von", "de", "der", "den", "la", "le", "del", "di"}

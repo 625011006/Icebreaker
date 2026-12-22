@@ -21,16 +21,18 @@ This file is the practical "how it works and how to run it" companion.
 
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
-- Roster for the School of Biological Sciences: 161 more current faculty across its five departments. Another 14 hold joint appointments and are listed under Physical Sciences. Papers and summaries have not been generated for this school yet.
-- Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
+- Roster for the School of Biological Sciences: 158 more current faculty across its five departments. Another 17 hold joint appointments and are listed under Physical Sciences.
+- Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
-- AI-written summaries and questions for the 177 professors with a usable paper (13 are flagged as too thin to ask about). Generated on your machine, not committed.
+- AI-written summaries and questions for 325 of the 328 professors with a usable paper (26 are flagged as too thin to ask about). The AI declined the other 3 (Sheryl Tsai, Grant MacGregor, Thomas Edward Lane); their drafts work without one. Generated on your machine, not committed.
 - A website that runs on your own computer: say what you want to research, see matching professors and their papers, and edit a draft email. It never sends anything.
 
 Not built yet:
 - The other ~12 UCI schools (only Physical Sciences and Biological Sciences have roster adapters so far).
-- The last 5 professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
+- The last 5 Physical Sciences professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
+- The last 7 in Biological Sciences: James Emerson, Matthew Evans, Audrey Chen Lew, Star Lee, Chenghan Li, Huixin Xu, Guiyun Yan.
+  Each has a possible author, but nothing that confirms it is the same person.
 - A real database, a public address for the website, and student onboarding (major, year).
 
 There is no database yet.
@@ -157,7 +159,7 @@ Hosting (free tier) and email (students send via `mailto:` from their own accoun
 2. Add more school adapters.
    Go from 1 school to all 14. See `data/portal_catalogue.md` for which are easy (have a JSON feed) versus hard (need more work). ICS/Computer Science is high value and one of the harder ones.
 
-3. Wire the AI summaries. Done for Physical Sciences with Claude Sonnet, grounded only on the real abstract. Rerun the script when a school is added.
+3. Wire the AI summaries. Done for both schools with Claude Sonnet, grounded only on the real abstract. Rerun the script when a school is added.
 
 4. Build the app. The first version is done: matching, the professor page and the draft editor.
    Still to do: onboarding, and putting it online.

@@ -52,7 +52,7 @@ computer can open it, and it never sends email. It isn't online yet.
 
 ## Status
 
-Physical Sciences (Math, Physics, Chemistry, Earth System Science) is covered end
-to end. Biological Sciences is in the roster, but its papers and summaries have
-not been generated yet. Other UCI schools and the web app are next. See the project guide for
-details and the current roadmap.
+Physical Sciences (Math, Physics, Chemistry, Earth System Science) and Biological
+Sciences are covered end to end, and a first version of the website runs on your own
+computer. Other UCI schools are next. See the project guide for details and the
+current roadmap.

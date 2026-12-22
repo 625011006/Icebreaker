@@ -153,6 +153,13 @@ def test_dedupe() -> None:
           [p.email for p in dedupe(two_addresses)], ["elizabeth.bess@uci.edu"])
     check("second address still used if it is the only one",
           len(dedupe(two_addresses[1:])), 1)
+    nowick = [
+        Professor("James Nowick", "rdnewman@uci.edu", "Chemistry", "Physical Sciences"),
+        Professor("James S. Nowick", "jsnowick@uci.edu", "Molecular Biology and Biochemistry",
+                  "Biological Sciences"),
+    ]
+    check("first row kept, with the chosen address",
+          [(p.department, p.email) for p in dedupe(nowick)], [("Chemistry", "jsnowick@uci.edu")])
 
 
 # Two active professors and two retired. The second active one has an adjunct
