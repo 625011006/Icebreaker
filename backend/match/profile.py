@@ -22,12 +22,15 @@ def build_documents(prof: dict) -> list[tuple[str, dict | None]]:
     return [(_text(prof, paper), paper) for paper in papers or [None]]
 
 
-def _text(prof: dict, paper: dict | None) -> str:
-    paper = paper or {}
+def paper_text(paper: dict) -> str:
     # Titles say most per word, so they are repeated. Repeat list items, not
     # strings: "deep learning" * 2 would invent the word "learningdeep".
-    parts = [prof.get("name"), prof.get("department"),
-             *(paper.get("topics") or []),
+    parts = [*(paper.get("topics") or []),
              *[paper.get("title")] * TITLE_WEIGHT,
              paper.get("abstract")]
+    return " ".join(p for p in parts if p)
+
+
+def _text(prof: dict, paper: dict | None) -> str:
+    parts = [prof.get("name"), prof.get("department"), paper_text(paper or {})]
     return " ".join(p for p in parts if p)

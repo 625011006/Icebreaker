@@ -22,7 +22,7 @@ This file is the practical "how it works and how to run it" companion.
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
 - Research enrichment from OpenAlex: 177 of the 182 professors matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
-- A command-line discovery demo: type a research interest, get matched professors and a drafted email.
+- A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 
 Not built yet:
 - The other ~13 UCI schools (only Physical Sciences has a roster adapter so far).
@@ -67,6 +67,8 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/roster/build_roster.py` - builds the roster from UCI school sites. One adapter per school; only Physical Sciences is done.
 - `backend/enrich/openalex_enrich.py` - looks each professor up in OpenAlex, disambiguates, and attaches a notable paper.
 - `backend/summarize/generate_summaries.py` - turns each notable paper into a grounded summary + specific question via Claude Haiku.
+- `backend/match/` - the matching engine: ranks professors for a research interest.
+- `backend/draft/email_draft.py` - writes the email around the paper that matched. No AI needed; it uses the AI-written question when there is one for that same paper.
 - `backend/demo/find_professors.py` - the discovery demo (interest in, matched professors and a draft email out).
 - `frontend/` - the student-facing web app (not built yet).
 - `docs/PROJECT_GUIDE.md` - this file.
@@ -103,14 +105,14 @@ Generate grounded summaries (needs an Anthropic API key):
 
 Try the discovery demo (any research interest):
 
-    python3 backend/demo/find_professors.py "computer vision and machine learning"
+    python3 backend/demo/find_professors.py "black holes and galaxies"
+    # needs data/professors_enriched.json; it only drafts, it never sends
 
 ## Known issues and gotchas
 
 - OpenAlex rate limits.
   Without a key, OpenAlex allows about 100 searches a day per network, which is not enough for the roster. A free key allows about 1,000.
   The script caches results, so re-runs are cheap. If the daily limit runs out it stops and marks the rest `unchecked`; rerun after midnight UTC.
-  Do not run the demo and the enrichment at the same time - they compete for the same limit.
 
 - New / junior faculty are the weak case.
   A professor who just started may have few papers in OpenAlex, so they land in low confidence with a thin summary until they publish.

@@ -1,0 +1,91 @@
+"""Offline tests for the email drafts.
+
+    python3 -m unittest backend.draft.tests.test_draft
+"""
+
+import unittest
+
+from backend.match.engine import Matcher
+
+from ..email_draft import NEXT_QUESTION, PROBLEM_QUESTION, draft_email, sentences
+
+FOUND = "Here, we find that warm oceans speed up the melting of glaciers in Greenland."
+
+
+def paper(abstract, title="Glaciers", **extra):
+    return {"title": title, "year": 2024, "abstract": abstract, "topics": [],
+            "author_count": 3, "led_by_professor": True, **extra}
+
+
+def draft(*papers, interest="glaciers", **extra):
+    prof = {"name": "Ada B. One", "last_name": "One", "email": "ada@example.edu",
+            "department": "Earth System Science", "confidence": "high",
+            "papers": list(papers), **extra}
+    return draft_email(Matcher([prof]).match(interest)[0], interest)
+
+
+class DraftTest(unittest.TestCase):
+    def test_uses_the_paper_that_matched_not_the_first_one(self):
+        coral = paper("We study reefs.", title="Coral reefs")
+        glaciers = paper(FOUND)
+        d = draft(coral, glaciers, notable=coral)
+        self.assertIs(d.paper, glaciers)
+        self.assertEqual(d.to, "ada@example.edu")
+        self.assertIn("Dear Professor One,", d.body)
+        self.assertIn('I found your paper "Glaciers" (2024).', d.body)
+        self.assertIn("In it, you and your coauthors find that warm oceans speed up "
+                      "the melting of glaciers in Greenland.", d.body)
+        self.assertNotIn("Coral", d.body)
+
+    def test_authorship_wording(self):
+        self.assertIn("In it, you find that", draft(paper(FOUND, author_count=1)).body)
+        self.assertIn('a paper you co-wrote, "Glaciers"',
+                      draft(paper(FOUND, led_by_professor=False)).body)
+
+    def test_other_sentences_are_quoted_exactly(self):
+        line = "We measure how quickly glaciers lose ice using our own satellite radar data."
+        self.assertIn(f'"{line}"', draft(paper(line)).body)
+        line = "Why glaciers in Greenland speed up every summer remains poorly understood."
+        body = draft(paper(line)).body
+        self.assertIn(f'an open problem: "{line}" {PROBLEM_QUESTION}', body)
+
+    def test_says_nothing_about_the_paper_when_unsure(self):
+        for abstract in (None, "Too short.", "Glaciers are large bodies of ice found on "
+                         "land near both of the poles."):
+            self.assertIn("[Add one sentence", draft(paper(abstract)).body)
+
+    def test_skips_cut_off_formula_and_dangling_sentences(self):
+        self.assertEqual(sentences(
+            "We show that $x$ is the smallest number with the property we want. "
+            "We show that this makes every one of the glaciers melt much faster. "
+            f"{FOUND} We also find that the speed of the ice is"), [FOUND])
+
+    def test_ai_question_only_for_the_same_paper(self):
+        summary = {"groundable": True, "suggested_question": "Why Greenland?",
+                   "_source_paper": "Glaciers"}
+        self.assertIn("Why Greenland?", draft(paper(FOUND), summary=summary).body)
+        for other in ({**summary, "_source_paper": "Coral reefs"},
+                      {**summary, "groundable": False}, None):
+            body = draft(paper(FOUND), summary=other).body
+            self.assertNotIn("Why Greenland?", body)
+            self.assertIn(NEXT_QUESTION, body)
+
+    def test_warnings(self):
+        self.assertEqual(draft(paper(FOUND)).warning, "")
+        loose = draft(paper(FOUND), interest="glaciers, medicine and poetry")
+        self.assertIn("only mentions glaciers", loose.warning)
+        self.assertIn("formula", draft(paper(FOUND, title="Glaciers in $Z^n$")).warning)
+
+    def test_professor_without_papers(self):
+        d = draft(interest="earth", confidence="none")
+        self.assertIsNone(d.paper)
+        self.assertIn("no confirmed papers", d.warning)
+        self.assertNotIn("paper", d.body)
+
+    def test_interest_typed_as_a_sentence(self):
+        self.assertIn("I'm interested in glaciers, and",
+                      draft(paper(FOUND), interest="I want to work on glaciers.").body)
+
+
+if __name__ == "__main__":
+    unittest.main()
