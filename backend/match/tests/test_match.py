@@ -89,6 +89,22 @@ class MatcherTest(unittest.TestCase):
         found = Matcher([cy, ADA]).match("how do we get something out of braids")
         self.assertEqual([x.name for x in found], ["Ada One"])
 
+    def test_everyday_words_count_for_less(self):
+        cy = prof("Cy Three", paper("Deciding to help"))
+        m = Matcher([cy, ADA, BEN]).match("decide to help with braids")
+        self.assertEqual([x.name for x in m], ["Ada One", "Cy Three"])
+
+    def test_having_more_of_the_words_counts(self):
+        cy = prof("Cy Three", *[paper("Tumor")] * 5)
+        di = prof("Di Four", paper("Tumor"), paper("Tumor"), paper("Knots"))
+        ed = prof("Ed Five", *[paper("Coral")] * 20)
+        m = Matcher([cy, di, ed])
+        interest = "tumor and also knots"
+        self.assertEqual(m.match(interest)[0].name, "Di Four")
+        m = Matcher([cy, di, ed])
+        m.ALL_WORDS = 0
+        self.assertEqual(m.match(interest)[0].name, "Cy Three")
+
     def test_rank_lists_everyone_matches_first_then_by_last_name(self):
         zed = prof("Al Zed", paper("Coral"))
         ranked = Matcher([zed, BEN, ADA]).rank("braids")

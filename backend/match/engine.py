@@ -19,7 +19,8 @@ from pathlib import Path
 
 from .index import DiskIndex, MemoryIndex
 from .related import load_related, related_words
-from .text import ABBREVIATIONS, CODE_NAME, STOP, count_terms, singular, tokenize, words
+from .text import (ABBREVIATIONS, CODE_NAME, EVERYDAY, STOP, count_terms, singular, tokenize,
+                   words)
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 # Richest first.
@@ -105,6 +106,11 @@ class Matcher:
     # A related word counts for its similarity to this power, so 0.8 counts for
     # about two thirds of the real word.
     CLOSENESS = 2
+    # What an everyday word such as "helping" counts for, next to 1 for other words.
+    EVERYDAY = 0.3
+    # A professor whose best papers have only some of the words counts for less: the
+    # score is multiplied by the share they have, by weight, to this power.
+    ALL_WORDS = 0.5
     # What a second topic of a list adds. Enough to break ties, not to outrank the
     # best person for another topic.
     OTHER_TOPICS = 0.1
@@ -232,6 +238,7 @@ class Matcher:
         norms, more = self.norms, self.K1 + 1
         found: dict[str, dict[int, int]] = {}  # term -> doc number -> count
         having = []  # for each word, the docs with it or something that stands for it
+        weights = []  # for each word, how telling it is
         for word, terms in meanings.items():
             for term in terms:
                 if term not in found:
@@ -250,6 +257,9 @@ class Matcher:
             # A paper with only a related word counts as part of a paper here.
             own_idf = self._idf(len(own))
             any_idf = self._idf(sum(min(n, 1) for n in counts.values()))
+            if word in EVERYDAY:
+                own_idf, any_idf = own_idf * self.EVERYDAY, any_idf * self.EVERYDAY
+            weights.append(any_idf if counts else 0)
             for doc, n in counts.items():
                 norm, mine = norms[doc], own.get(doc, 0)
                 scores[doc] = scores.get(doc, 0) + max(
@@ -266,9 +276,11 @@ class Matcher:
         for owner, docs in by_prof.items():
             best = sorted(docs, key=lambda doc: -scores[doc])[:self.BEST_PAPERS]
             prof = self.professors[owner]
+            has = sum(weight for weight, docs_with in zip(weights, having)
+                      if any(doc in docs_with for doc in best))
             matches[id(prof)] = Match(
                 prof["name"], prof.get("email") or "", prof.get("department") or "",
-                prof.get("confidence") or "none", sum(scores[doc] for doc in best),
+                prof.get("confidence") or "none", sum(scores[doc] for doc in best) * (has / sum(weights)) ** self.ALL_WORDS,
                 _found(meanings, {term for term, docs in found.items()
                                   if any(doc in docs for doc in best)}),
                 self.index.papers(best), prof, meanings)
