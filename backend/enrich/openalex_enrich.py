@@ -360,6 +360,16 @@ def topic_field(topic: dict | None) -> str:
     return (topic.get("field") or {}).get("display_name", "")
 
 
+# Found by reading the matched papers: OpenAlex authors who are someone else, or who
+# are mixed with someone else, with the same name as the professor with this email.
+WRONG_PERSON = {
+    ("hunkim@uci.edu", "Hun Kim"),  # Urban Planning; lymphoma papers from 1973 to 1983
+    ("dennik2@uci.edu", "Dennis S. Kim"),  # Music; the papers are on surgery
+    ("rbsnyder@uci.edu", "Richard Carlton Snyder"),  # Classics; political science, 1966
+    ("john.crawford@uci.edu", "John Crawford"),  # Dance; mostly cancer genetics
+}
+
+
 def expected_fields(prof: dict) -> tuple[set, set] | None:
     """(core, related) fields for this professor, or None if we cannot say."""
     fields = DEPT_FIELDS.get(prof.get("department", ""))
@@ -585,6 +595,8 @@ def resolve(prof: dict) -> dict:
             reason = other_reason
         candidates = {**others, **candidates}
 
+    if best and (prof.get("email"), best["name"]) in WRONG_PERSON:
+        best, reason = None, "checked by hand: someone else with this name"
     result["match_reason"] = reason
     if not best:
         result["confidence"] = "low" if candidates else "none"
