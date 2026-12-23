@@ -664,8 +664,8 @@ def main() -> int:
     print(f"\n{counts['high']}/{len(out)} professors have a confirmed paper. "
           f"Confidence: {dict(counts)}", file=sys.stderr)
     if stopped:
-        print("Stopped early: OpenAlex's daily limit ran out. It resets at midnight "
-              "UTC; rerun then and finished lookups will be reused.", file=sys.stderr)
+        print("Stopped early: OpenAlex's daily limit ran out. Rerun once it "
+              "resets, within a day, and finished lookups will be reused.", file=sys.stderr)
     return 1 if counts["unchecked"] else 0
 
 

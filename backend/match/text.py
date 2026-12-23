@@ -17,6 +17,8 @@ STOP = set("""
     above below while because until again be been being is am are was were do does
     did have has had having can could will would shall should may might must
     research want interested
+    get gets getting got something anything everything someone thing things stuff
+    really lot lots like
 """.split())
 
 

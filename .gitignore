@@ -33,3 +33,7 @@ frontend/out/
 # The search file, made from the files above, and Vercel's note of which project this is
 data/search.db*
 .vercel/
+# Vercel's tool adds these two lines itself when they are missing
+.vercel
+.env*
+!.env.example

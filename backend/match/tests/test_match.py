@@ -85,6 +85,9 @@ class MatcherTest(unittest.TestCase):
 
     def test_filler_words_do_not_match(self):
         self.assertEqual(Matcher([ADA]).match("but we"), [])
+        cy = prof("Cy Three", paper("What patients get from something new"))
+        found = Matcher([cy, ADA]).match("how do we get something out of braids")
+        self.assertEqual([x.name for x in found], ["Ada One"])
 
     def test_rank_lists_everyone_matches_first_then_by_last_name(self):
         zed = prof("Al Zed", paper("Coral"))

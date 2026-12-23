@@ -22,16 +22,16 @@ This file is the practical "how it works and how to run it" companion.
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
 - Roster for the School of Biological Sciences: 158 more current faculty across its five departments. Another 17 hold joint appointments and are listed under Physical Sciences.
-- Roster for the other 13 UCI schools: 965 more research faculty, for 1,305 in total (built 2026-12-22). They have no papers or summaries yet, so the website does not show them until those steps are run.
+- Roster for the other 13 UCI schools: 965 more research faculty, for 1,305 in total (built 2026-12-22). Papers are looked up for 844 of them, and 121 are left (all of Arts and Law, and 21 in Humanities).
   Computer Science, Informatics and Statistics are the thinnest: 40 of 98 people, because the ICS site is closed to bots and UCI's public profile site has emails for under half of them.
 - Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
-- AI-written summaries and questions for 325 of the 328 professors with a usable paper (26 are flagged as too thin to ask about). The AI declined the other 3 (Sheryl Tsai, Grant MacGregor, Thomas Edward Lane); their drafts work without one. Generated on your machine, not committed.
+- AI-written summaries and questions for 1,083 of the 1,088 professors with a usable paper (101 are flagged as too thin to ask about). The AI declined the other 5 (Thomas Edward Lane, Rosa M. Andrade, Tallie Z. Baram, Anthony A. James, Joshua Mauney); their drafts work without one. Generated on your machine, not committed.
 - A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email in one of 112 formats, picked at random, and star professors to save them for later. It never sends anything.
 - Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors and drafts follow the student, and you can see sign-ups and daily use.
 
 Not built yet:
-- Papers and summaries for the 13 schools added on 2026-12-22. See "Before matching the new schools" below.
+- Papers and summaries for the last 121 professors: Arts, Law and 21 in Humanities.
 - The last 5 Physical Sciences professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
 - The last 7 in Biological Sciences: James Emerson, Matthew Evans, Audrey Chen Lew, Star Lee, Chenghan Li, Huixin Xu, Guiyun Yan.
@@ -110,7 +110,7 @@ Get a free API key first (https://openalex.org/signup, then Settings > API key) 
     # writes data/professors_enriched.json and .csv
     # optional: pass a number to only process the first N, e.g. `python3 ... 15`
 
-Before matching the new schools, have at least 1 GB of free disk space. The 965 new professors need about 0.3 GB: 0.16 GB of saved OpenAlex answers, 0.1 GB of results, and 0.06 GB to copy over the answers already saved. OpenAlex's free daily allowance ($1) should cover them in about two days, by rerunning the script after midnight UTC. Summaries would cost about $2.
+Before matching a new school, have at least 1 GB of free disk space. OpenAlex's free daily allowance ($1) covered 844 new professors in one run. If it runs out, rerun the script once the allowance resets; OpenAlex's own message gives the time (21:45 UTC on 2026-12-22). Summaries cost about $0.003 per professor: 758 of them cost $2.54.
 
 How well matching is likely to work differs by field. Engineering, computing, medicine, public health, economics and psychology publish mostly papers with abstracts, which OpenAlex covers well. Law, history, literature and the other humanities publish mostly books, often without an abstract, so expect many people there without a usable paper. In the arts most work is performances and exhibitions, so expect few matches.
 
@@ -138,7 +138,7 @@ Run the website (needs Node.js from https://nodejs.org):
 - OpenAlex rate limits.
   Without a key, OpenAlex allows about 100 searches a day per network, which is not enough for the roster. A free key allows about 1,000.
   The script saves every answer, compressed, in `data/.cache_openalex.db`, so re-runs are cheap. That takes about 0.16 MB per professor.
-  If you have the older `data/.cache_openalex.json`, the next run copies it over and leaves it in place; you can delete it after that run finishes. If the daily limit runs out it stops and marks the rest `unchecked`; rerun after midnight UTC.
+  If you have the older `data/.cache_openalex.json`, the next run copies it over and leaves it in place; you can delete it after that run finishes. If the daily limit runs out it stops and marks the rest `unchecked`; rerun once OpenAlex's allowance resets.
 
 - New / junior faculty are the weak case.
   A professor who just started may have few papers in OpenAlex, so they land in low confidence with a thin summary until they publish.

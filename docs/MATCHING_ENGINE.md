@@ -315,6 +315,18 @@ Four answers are too few to score. To check lists more widely, the 12 golden que
 
 The 65 golden queries score exactly as before.
 
+### All 15 schools
+
+**Status (Dec 2026): 1,305 professors, 1,088 with papers.** On the 42 tuning queries, Recall@5 fell from 0.88 with 340 professors to 0.69, because people in the new schools now compete for the top five. Counting only the first two schools' professors within the same results, it is still 0.88. Some newcomers fit and the golden list doesn't know them yet: "how the immune system fights viruses" now gives five immunologists and virologists, and counts as a miss. Others don't fit: "using math to understand how cancer grows" finds people who study how math is taught.
+
+| Change, on the 42 tuning queries | Recall@5 | Coverage@5 | MRR |
+|---|---|---|---|
+| None | 0.69 | 0.46 | 0.48 |
+| Ignore "get", "something", "like" and similar words (in use) | 0.71 | 0.46 | 0.47 |
+| Also count papers with only some of the words for less | 0.67 | 0.44 | 0.47 |
+
+The last one helped the cancer query but lost four others, so it was dropped. The filler words were picked after seeing two queries fail on them, one of them held out ("how genes get turned on and off"), so the gain is not a held-out one. Next: add the new schools to the expected answers, from UCI pages and before looking at engine output.
+
 ## Pitfalls (learned from this repo, not generic)
 
 - **Never call OpenAlex at query time.** The first demo did; that pattern must not come back. Rate limits are already the pipeline's scarcest resource.
