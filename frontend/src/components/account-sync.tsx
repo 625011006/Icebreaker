@@ -12,6 +12,7 @@ import {
   useAccount,
 } from "@/lib/account";
 import { allBrowserDrafts, store } from "@/lib/browser-storage";
+import { setBrowserOutreach, useBrowserOutreach } from "@/lib/outreach";
 import { setBrowserSaved, useBrowserSaved } from "@/lib/saved";
 import { setBrowserFormats, useBrowserFormats } from "@/lib/starred-formats";
 
@@ -32,6 +33,7 @@ function MoveOffer({ studentId }: { studentId: string }) {
   const account = useAccount();
   const saved = useBrowserSaved();
   const formats = useBrowserFormats();
+  const outreach = useBrowserOutreach();
   const declined = useSyncExternalStore(never, readDeclined, () => "");
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,7 @@ function MoveOffer({ studentId }: { studentId: string }) {
     return null;
   // A draft the account already has stays in the browser, so neither is lost.
   const drafts = allBrowserDrafts().filter(([key]) => !account.drafts.has(key));
-  if (saved.length + drafts.length + formats.length === 0) return null;
+  if (saved.length + drafts.length + formats.length + outreach.length === 0) return null;
 
   const what = [
     saved.length > 0 &&
@@ -49,14 +51,17 @@ function MoveOffer({ studentId }: { studentId: string }) {
     drafts.length > 0 && `${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"}`,
     formats.length > 0 &&
       `${formats.length} starred ${formats.length === 1 ? "format" : "formats"}`,
+    outreach.length > 0 &&
+      `${outreach.length} sent ${outreach.length === 1 ? "email" : "emails"} you marked`,
   ].filter((part) => part !== false);
 
   async function move() {
     setBusy(true);
     setFailed(false);
-    if (await addToAccount(saved, drafts, formats)) {
+    if (await addToAccount(saved, drafts, formats, outreach)) {
       setBrowserSaved([]);
       setBrowserFormats([]);
+      setBrowserOutreach([]);
       drafts.forEach(([key]) => store(key, null));
     } else setFailed(true);
     setBusy(false);

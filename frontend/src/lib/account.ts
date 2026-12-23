@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { type SavedDraft, type SavedProfessor, draftKey, splitDraftKey } from "./browser-storage";
+import type { Outreach } from "./outreach-steps";
 import { supabaseInBrowser } from "./supabase/browser";
 
 /**
@@ -13,11 +14,12 @@ export type Account = {
   saved: SavedProfessor[]; // newest first
   drafts: ReadonlyMap<string, SavedDraft>;
   formats: string[]; // names of starred email formats, newest first
+  outreach: Outreach[]; // emails marked as sent
   /** What to tell the student when a change didn't reach the account. */
   problem: string;
 };
 
-const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], problem: "" };
+const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], outreach: [], problem: "" };
 const NOT_SAVED = "Your last change isn’t in your account yet.";
 /** What Supabase answers until the owner has run the newest file in supabase/migrations. */
 const NO_TABLE = ["PGRST205", "42P01"];
@@ -25,7 +27,7 @@ const WAIT = 500; // milliseconds without typing before a draft is sent
 
 let account = EMPTY;
 let user = ""; // whose account it is
-let stars: Promise<unknown> = Promise.resolve(); // so quick clicks arrive in order
+let clicks: Promise<unknown> = Promise.resolve(); // so quick clicks arrive in order
 let timer: ReturnType<typeof setTimeout> | undefined;
 let sending: Promise<void> | null = null;
 const unsent = new Map<string, SavedDraft | null>(); // null means delete it
@@ -51,7 +53,7 @@ export async function openAccount(id: string, reload = false) {
   user = id;
   set(EMPTY);
   const supabase = supabaseInBrowser();
-  const [saved, drafts, formats] = await Promise.all([
+  const [saved, drafts, formats, outreach] = await Promise.all([
     supabase
       .from("saved_professors")
       .select("id:professor_id, name, department, q")
@@ -64,15 +66,21 @@ export async function openAccount(id: string, reload = false) {
       .from("starred_formats")
       .select("format")
       .order("starred_at", { ascending: false }),
+    supabase
+      .from("outreach")
+      .select("id:professor_id, name, department, q, status, sent_on, remind_on"),
   ]);
   if (user !== id) return;
-  // Without that table the rest still works, and only starring a format fails.
-  const formatsFailed = formats.error && !NO_TABLE.includes(formats.error.code);
-  if (saved.error || drafts.error || formatsFailed) return set({ status: "failed" });
+  // Without the newer tables the rest still works, and only what they hold can't be saved.
+  const newerFailed = [formats, outreach].some(
+    ({ error }) => error && !NO_TABLE.includes(error.code),
+  );
+  if (saved.error || drafts.error || newerFailed) return set({ status: "failed" });
   set({
     status: "ready",
     saved: saved.data,
     formats: (formats.data ?? []).map((row) => row.format),
+    outreach: outreach.data ?? [],
     drafts: new Map(
       drafts.data.map((row) => [
         draftKey(row.professor_id, row.q),
@@ -115,7 +123,7 @@ export function toggleInAccount(professor: SavedProfessor) {
   const adding = without.length === before.length;
   set({ saved: adding ? [professor, ...before] : without, problem: "" });
   const row = starRow(professor);
-  stars = stars.then(async () => {
+  clicks = clicks.then(async () => {
     const table = supabaseInBrowser().from("saved_professors");
     const { error } = await (adding
       ? table.upsert(row, { onConflict: "user_id,professor_id", ignoreDuplicates: true })
@@ -139,7 +147,7 @@ export function toggleFormatInAccount(format: string) {
     problem: "",
   });
   const row = { user_id: user, format };
-  stars = stars.then(async () => {
+  clicks = clicks.then(async () => {
     const table = supabaseInBrowser().from("starred_formats");
     const { error } = await (adding
       ? table.upsert(row, { onConflict: "user_id,format", ignoreDuplicates: true })
@@ -151,6 +159,39 @@ export function toggleFormatInAccount(format: string) {
       problem: NO_TABLE.includes(error.code)
         ? "Starred formats aren’t turned on yet. Please try again another day."
         : `Couldn’t ${adding ? "star" : "unstar"} that format. Check your connection and try again.`,
+    });
+  });
+}
+
+const outreachRow = ({ id, status, sent_on, remind_on, ...professor }: Outreach) => ({
+  ...starRow({ id, ...professor }),
+  status,
+  sent_on,
+  remind_on,
+});
+
+/** Adds or changes what is known about one professor. Null removes it. */
+export function setOutreachInAccount(id: string, next: Outreach | null) {
+  if (account.status !== "ready") return;
+  const before = account.outreach.find((o) => o.id === id) ?? null;
+  const others = () => account.outreach.filter((o) => o.id !== id);
+  set({ outreach: next ? [next, ...others()] : others(), problem: "" });
+  const row = next && outreachRow(next);
+  const owner = user;
+  clicks = clicks.then(async () => {
+    if (user !== owner) return;
+    const table = supabaseInBrowser().from("outreach");
+    const { error } = await (row
+      ? table.upsert(row, { onConflict: "user_id,professor_id" })
+      : table.delete().match({ user_id: owner, professor_id: id }));
+    if (!error || user !== owner) return;
+    // Put it back the way it was, unless it was changed again meanwhile.
+    const now = account.outreach.find((o) => o.id === id) ?? null;
+    set({
+      ...(now === next && { outreach: before ? [before, ...others()] : others() }),
+      problem: NO_TABLE.includes(error.code)
+        ? "Keeping track of emails isn’t turned on yet. Please try again another day."
+        : "Your last change wasn’t saved. Check your connection and try again.",
     });
   });
 }
@@ -197,11 +238,12 @@ async function sendAll() {
 
 export const hasUnsentDrafts = () => unsent.size > 0;
 
-/** Copies stars, drafts and starred formats from this browser into the account. False if that failed. */
+/** Copies stars, drafts, starred formats and sent emails from this browser into the account. False if that failed. */
 export async function addToAccount(
   saved: SavedProfessor[],
   drafts: [string, SavedDraft][],
   formats: string[],
+  outreach: Outreach[],
 ): Promise<boolean> {
   const supabase = supabaseInBrowser();
   // What the account already has wins, so nothing in it is overwritten.
@@ -231,6 +273,11 @@ export async function addToAccount(
         })),
         { onConflict: "user_id,format", ignoreDuplicates: true },
       ),
+    outreach.length > 0 &&
+      supabase.from("outreach").upsert(outreach.map(outreachRow), {
+        onConflict: "user_id,professor_id",
+        ignoreDuplicates: true,
+      }),
   ]);
   if (results.some((result) => result && result.error)) return false;
   await openAccount(user, true);

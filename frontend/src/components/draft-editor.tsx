@@ -36,6 +36,7 @@ import {
   readBrowserDraft,
 } from "@/lib/browser-storage";
 import { saveDraft } from "@/lib/drafts";
+import { useOutreach } from "@/lib/outreach";
 import { useSaved } from "@/lib/saved";
 import { formatTitle, useStarredFormats } from "@/lib/starred-formats";
 import { hasAccounts } from "@/lib/supabase/keys";
@@ -122,14 +123,15 @@ function Editor({
   // Unknown when the draft was saved before its format or the paper's data changed.
   const current = formats.find((f) => same(f, original));
 
-  // A saved professor keeps the same email, even if the student hasn't edited it.
+  // A professor who is saved or was emailed keeps the same email, even without edits.
   const starred = useSaved().some((s) => s.id === professorId);
+  const emailed = useOutreach().some((o) => o.id === professorId);
   useEffect(() => {
     // Before `ready`, the stored draft hasn't been read and must not be replaced.
     if (!ready) return;
-    if (starred || edited) saveDraft(storageKey, { ...text, original });
+    if (starred || emailed || edited) saveDraft(storageKey, { ...text, original });
     else saveDraft(storageKey, null);
-  }, [ready, starred, edited, storageKey, text, original]);
+  }, [ready, starred, emailed, edited, storageKey, text, original]);
 
   // Where each blank left in the email starts and ends. "[your name]" is there twice.
   const blanks = [...text.body.matchAll(BLANK)].map(

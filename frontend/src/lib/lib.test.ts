@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { draftKey, parseDraft, parseFormats, parseSaved, splitDraftKey } from "./browser-storage.ts";
 import { link, readLink } from "./links.ts";
+import { type Outreach, inOrder, isDue, parseOutreach, shortDay, today, weekAfter } from "./outreach-steps.ts";
 import { settingsProblem } from "./supabase/keys.ts";
 
 const URL_OK = "https://abcdefgh.supabase.co";
@@ -31,11 +32,12 @@ test("a wrong key or a dashboard address is refused", () => {
 });
 
 test("a link keeps everything behind the #, where servers can't see it", () => {
-  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", saved: true, formats: true, format: "very short" };
+  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", list: "emailed" as const, formats: true, format: "very short" };
   assert.match(link(view), /^#/);
   assert.deepEqual(readLink(link(view)), view);
   assert.equal(link({}), "#");
   assert.equal(readLink("").q, "");
+  assert.equal(readLink("#list=other").list, "");
 });
 
 test("a topic with a | in it survives the draft's key", () => {
@@ -55,4 +57,39 @@ test("broken browser storage is ignored", () => {
     subject: "Hi",
     body: "B",
   });
+});
+
+const sent: Outreach = {
+  id: "ada",
+  name: "Ada",
+  department: "",
+  q: "",
+  status: "sent",
+  sent_on: "2026-12-28",
+  remind_on: "2027-01-04",
+};
+
+test("a follow-up is due a week later, unless they replied or it was turned off", () => {
+  assert.equal(weekAfter(sent.sent_on), sent.remind_on);
+  assert.equal(isDue(sent, "2027-01-03"), false);
+  assert.equal(isDue(sent, "2027-01-04"), true);
+  assert.equal(isDue({ ...sent, status: "replied" }, "2027-01-04"), false);
+  assert.equal(isDue({ ...sent, remind_on: null }, "2027-01-04"), false);
+});
+
+test("days are the student's own, and those to follow up on come first", () => {
+  assert.equal(today(new Date(2026, 11, 5, 23, 59)), "2026-12-05");
+  assert.equal(shortDay("2026-12-05", "2026-12-23"), "Dec 5");
+  assert.equal(shortDay("2026-12-05", "2027-01-02"), "Dec 5, 2026");
+  const newer: Outreach = { ...sent, id: "bo", sent_on: "2027-01-03", remind_on: "2027-01-10" };
+  const oldest: Outreach = { ...sent, id: "cy", status: "replied", sent_on: "2026-12-01" };
+  assert.deepEqual(
+    inOrder([oldest, newer, sent], "2027-01-04").map((o) => o.id),
+    ["ada", "bo", "cy"],
+  );
+});
+
+test("broken outreach in the browser is ignored", () => {
+  assert.deepEqual(parseOutreach("{oops"), []);
+  assert.deepEqual(parseOutreach(JSON.stringify([null, sent, { ...sent, status: "x" }, { ...sent, sent_on: 5 }])), [sent]);
 });

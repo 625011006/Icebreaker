@@ -13,6 +13,7 @@ import { AccountSync } from "./account-sync";
 import type { Picked } from "./draft-editor";
 import { Example, FormatsList } from "./formats-list";
 import { Notice } from "./notice";
+import { FollowUpReminder } from "./outreach-tracker";
 import { ProfessorList, useSearch } from "./professor-list";
 import { ProfessorPanel } from "./professor-panel";
 import { SearchForm } from "./search-form";
@@ -86,6 +87,7 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
           <SearchForm view={view} />
         </div>
         <div className={`mt-10 space-y-8 ${formats && listOnPhone ? "max-lg:hidden" : ""}`}>
+          {!p && !formats && <FollowUpReminder />}
           {found?.with_papers === 0 && (
             <Notice title="Papers aren’t available yet">
               For now, a search can only match names and departments.
@@ -139,7 +141,7 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
       </main>
       {/* On a phone the open professor or example takes the whole screen. */}
       <aside
-        key={formats ? "formats" : view.saved ? "saved" : `${q}|${school}|${department}`}
+        key={formats ? "formats" : view.list || `${q}|${school}|${department}`}
         aria-label={formats ? "Email formats" : "Professors"}
         className={`lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto lg:border-x ${
           listOnPhone ? "" : "hidden"

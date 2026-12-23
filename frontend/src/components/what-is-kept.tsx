@@ -6,6 +6,7 @@ export function WhatIsKept() {
       <ul className="list-disc space-y-1 pl-5">
         <li>your name, email address and picture from Google, and when you sign in</li>
         <li>professors you star and drafts you save or edit, with the topic you searched for</li>
+        <li>which professors you mark as emailed, when, and whether they replied</li>
         <li>the email formats you star</li>
         <li>how many searches you make and drafts you open each day</li>
       </ul>
