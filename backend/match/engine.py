@@ -105,6 +105,9 @@ class Matcher:
     # A related word counts for its similarity to this power, so 0.8 counts for
     # about two thirds of the real word.
     CLOSENESS = 2
+    # A paper with only some of the student's words counts for less: its score is
+    # multiplied by the share of them it has, rare words weighing most, to this power.
+    ALL_WORDS = 0.5
     # What a second topic of a list adds. Enough to break ties, not to outrank the
     # best person for another topic.
     OTHER_TOPICS = 0.1
@@ -231,6 +234,8 @@ class Matcher:
         meanings = self.meanings(interest)
         norms, more = self.norms, self.K1 + 1
         found: dict[str, dict[int, int]] = {}  # term -> doc number -> count
+        share: dict[int, float] = {}  # doc number -> how telling the words it has are
+        total = 0.0
         having = []  # for each word, the docs with it or something that stands for it
         for word, terms in meanings.items():
             for term in terms:
@@ -250,12 +255,16 @@ class Matcher:
             # A paper with only a related word counts as part of a paper here.
             own_idf = self._idf(len(own))
             any_idf = self._idf(sum(min(n, 1) for n in counts.values()))
+            total += any_idf if counts else 0
             for doc, n in counts.items():
+                share[doc] = share.get(doc, 0) + any_idf
                 norm, mine = norms[doc], own.get(doc, 0)
                 scores[doc] = scores.get(doc, 0) + max(
                     own_idf * (mine * more / (mine + norm)),
                     any_idf * (n * more / (n + norm)))
 
+        for doc in scores:
+            scores[doc] *= (share[doc] / total) ** self.ALL_WORDS
         if self.index.has_phrase(tokenize(interest)):
             scores = {doc: score for doc, score in scores.items()
                       if all(doc in docs for docs in having)}
