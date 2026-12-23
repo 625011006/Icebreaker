@@ -25,6 +25,9 @@
   /* The highlighter: it marks the student's own words, and nothing else. */
   --marker: #ffe44d;
   --marker-foreground: #15223b;
+  /* The logo, in UCI Blue and UCI Gold (brand.uci.edu). Change these for another school. */
+  --school: #255799;
+  --school-accent: #fecc07;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -48,6 +51,7 @@
     --input: #2b3850;
     --ring: #8fb0ff;
     --marker: #e8c92e;
+    --school: #5b92dc; /* UCI Blue is too dark to read here */
   }
 }
 
@@ -76,6 +80,8 @@
   --color-ring: var(--ring);
   --color-marker: var(--marker);
   --color-marker-foreground: var(--marker-foreground);
+  --color-school: var(--school);
+  --color-school-accent: var(--school-accent);
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
 }

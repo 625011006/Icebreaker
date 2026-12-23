@@ -13,6 +13,7 @@ import { AccountMenu } from "./account-menu";
 import { AccountSync } from "./account-sync";
 import type { Picked } from "./draft-editor";
 import { Example, FormatsList } from "./formats-list";
+import { Logo } from "./logo";
 import { Notice } from "./notice";
 import { FollowUpReminder } from "./outreach-tracker";
 import { ProfessorList, useSearch } from "./professor-list";
@@ -70,8 +71,8 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
     <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_21rem]">
       <main className="min-w-0 px-5 pb-12 sm:px-8 lg:pr-14 lg:pb-20">
         <header className="flex items-center justify-between py-6">
-          <a href="#" className="font-display text-xl font-bold">
-            IceBreaker
+          <a href="#">
+            <Logo />
           </a>
           <div className="flex items-center gap-1">
             {own?.person && (
