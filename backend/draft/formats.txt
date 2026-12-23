@@ -1,8 +1,9 @@
-# The email formats. One is picked at random each time a student opens a professor.
+# The email formats. A student who opens a professor gets one they starred, or a random one.
 # Using them costs nothing: no AI is called. To add one, copy a block and rewrite it,
 # then run: python3 -m unittest backend.draft.tests.test_formats
 #
-# Each block starts with === and a name that only we see. Then:
+# Each block starts with === and its name. Students see the name and star it, so
+# renaming a format drops it from their starred formats. Then:
 #   subject:   the subject line when a paper matches the student's interest
 #   subject2:  the subject line when no paper does
 #   paper>     at the start of a line: use this line only when a paper matches

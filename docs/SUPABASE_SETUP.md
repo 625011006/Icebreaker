@@ -27,7 +27,10 @@ email or the code. IceBreaker never needs the Supabase secret key.
 3. If Supabase warns about the query, that is expected: the file sets who may read
    what. Go ahead. It should end with "Success. No rows returned".
 
-Run it once only. A second run says "already exists" and changes nothing.
+4. Do the same with [the starred formats file](../supabase/migrations/20261223010000_starred_formats.sql).
+   If you set the site up before that file existed, run just this one now.
+
+Run each file once only. A second run says "already exists" and changes nothing.
 
 ## 3. Let students sign in with Google
 
@@ -106,5 +109,6 @@ The sign-in page tells students what is kept. If you start keeping something els
 - **"Sign-in can't be reached right now"**: Supabase pauses free projects after a week
   without use. Open the project in the dashboard and press **Restore**.
 - **"Your saved work didn't load"**: step 2 hasn't been run in this project.
+- **"Starred formats aren't turned on yet"**: the second file in step 2 hasn't been run.
 - **You want the site without sign-in again**: empty both values in `.env.local` and
   restart.

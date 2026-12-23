@@ -13,6 +13,7 @@ import {
 } from "@/lib/account";
 import { allBrowserDrafts, store } from "@/lib/browser-storage";
 import { setBrowserSaved, useBrowserSaved } from "@/lib/saved";
+import { setBrowserFormats, useBrowserFormats } from "@/lib/starred-formats";
 
 const counted = new Set<string>(); // so going back to a page doesn't count twice
 const DECLINED = "keep-in-browser"; // the student who said no to moving things over
@@ -30,6 +31,7 @@ const readDeclined = () => {
 function MoveOffer({ studentId }: { studentId: string }) {
   const account = useAccount();
   const saved = useBrowserSaved();
+  const formats = useBrowserFormats();
   const declined = useSyncExternalStore(never, readDeclined, () => "");
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,21 +41,22 @@ function MoveOffer({ studentId }: { studentId: string }) {
     return null;
   // A draft the account already has stays in the browser, so neither is lost.
   const drafts = allBrowserDrafts().filter(([key]) => !account.drafts.has(key));
-  if (saved.length + drafts.length === 0) return null;
+  if (saved.length + drafts.length + formats.length === 0) return null;
 
   const what = [
     saved.length > 0 &&
       `${saved.length} saved ${saved.length === 1 ? "professor" : "professors"}`,
     drafts.length > 0 && `${drafts.length} ${drafts.length === 1 ? "draft" : "drafts"}`,
-  ]
-    .filter(Boolean)
-    .join(" and ");
+    formats.length > 0 &&
+      `${formats.length} starred ${formats.length === 1 ? "format" : "formats"}`,
+  ].filter((part) => part !== false);
 
   async function move() {
     setBusy(true);
     setFailed(false);
-    if (await addToAccount(saved, drafts)) {
+    if (await addToAccount(saved, drafts, formats)) {
       setBrowserSaved([]);
+      setBrowserFormats([]);
       drafts.forEach(([key]) => store(key, null));
     } else setFailed(true);
     setBusy(false);
@@ -63,8 +66,8 @@ function MoveOffer({ studentId }: { studentId: string }) {
     <Alert role="note" className="p-5">
       <AlertTitle>Move your saved work to your account?</AlertTitle>
       <AlertDescription>
-        This browser has {what} from before you signed in. If someone else saved
-        them, leave them here.
+        This browser has {new Intl.ListFormat("en").format(what)} from before you
+        signed in. If someone else saved them, leave them here.
         {failed && (
           <span role="alert" className="block text-destructive">
             That didn’t work. Check your connection and try again.

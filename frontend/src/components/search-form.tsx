@@ -4,16 +4,16 @@ import { Label } from "@/components/ui/label";
 import { type View, link } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
-/** Large on its own, and smaller once a professor is open below it. */
+/** Large on its own, and smaller once something is open below it. */
 export function SearchForm({ view }: { view: View }) {
-  const small = Boolean(view.p);
+  const small = Boolean(view.p) || view.formats;
   return (
     <form
       key={view.q}
       onSubmit={(event) => {
         event.preventDefault();
         const q = String(new FormData(event.currentTarget).get("q")).trim();
-        window.location.hash = link({ ...view, q, p: "", saved: false });
+        window.location.hash = link({ ...view, q, p: "", saved: false, formats: false });
       }}
     >
       <Label

@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/accordion";
 import type { ProfessorDetail } from "@/lib/api";
 import { draftKey } from "@/lib/browser-storage";
+import { type View, link } from "@/lib/links";
 import { DraftEditor } from "./draft-editor";
 import { PaperLine } from "./paper-line";
 import { StarButton } from "./star-button";
@@ -13,12 +14,13 @@ import { StarButton } from "./star-button";
 /** The open professor: the draft first, and the background folded away below. */
 export function ProfessorPanel({
   professor,
-  interest,
+  view,
 }: {
   professor: ProfessorDetail;
-  interest: string;
+  view: View;
 }) {
   const { id, name, department, draft, papers, summary } = professor;
+  const interest = view.q;
   const about = draft.paper;
 
   return (
@@ -67,6 +69,7 @@ export function ProfessorPanel({
           professorId={id}
           storageKey={draftKey(id, interest)}
           draft={draft}
+          formatsLink={link({ ...view, formats: true })}
         />
       </div>
 

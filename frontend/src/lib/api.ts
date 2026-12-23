@@ -35,12 +35,13 @@ export type SearchResult = {
   people: (Person & Partial<Matched>)[];
 };
 
+/** An email in one format. The name is also what is stored when a student stars it. */
+export type Format = { name: string; subject: string; body: string };
+
 export type Draft = {
   to: string;
-  subject: string;
-  body: string;
-  /** The same email in other formats, for "Try another format". */
-  others: { subject: string; body: string }[];
+  /** The same email in every format, in a random order. */
+  formats: Format[];
   warning: string;
   paper: (Paper & { abstract: string }) | null;
 };
@@ -55,7 +56,7 @@ export type ProfessorDetail = Matched & {
 const API = (process.env.ICEBREAKER_API ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 /** The matching engine's answer, 404 when there is no such professor, or 503. */
-export async function ask(what: "search" | "professor", question: unknown): Promise<Response> {
+export async function ask(what: "search" | "professor" | "formats", question: unknown): Promise<Response> {
   try {
     const reply = await fetch(`${API}/api/${what}`, {
       method: "POST",

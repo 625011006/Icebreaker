@@ -69,7 +69,7 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
     <ul>
       {rows.map((row) => {
         const q = row.q ?? view.q;
-        const open = row.id === view.p;
+        const open = row.id === view.p && !view.formats;
         return (
           <li
             key={row.id}
@@ -78,7 +78,7 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
             }`}
           >
             <a
-              href={link({ ...view, q, p: row.id })}
+              href={link({ ...view, q, p: row.id, formats: false })}
               // On a phone the professor takes the place of the list.
               onClick={() => requestAnimationFrame(() => window.scrollTo(0, 0))}
               aria-current={open ? "true" : undefined}

@@ -12,12 +12,15 @@ export type Account = {
   status: "loading" | "ready" | "failed";
   saved: SavedProfessor[]; // newest first
   drafts: ReadonlyMap<string, SavedDraft>;
+  formats: string[]; // names of starred email formats, newest first
   /** What to tell the student when a change didn't reach the account. */
   problem: string;
 };
 
-const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), problem: "" };
+const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], problem: "" };
 const NOT_SAVED = "Your last change isn’t in your account yet.";
+/** What Supabase answers until the owner has run the newest file in supabase/migrations. */
+const NO_TABLE = ["PGRST205", "42P01"];
 const WAIT = 500; // milliseconds without typing before a draft is sent
 
 let account = EMPTY;
@@ -48,7 +51,7 @@ export async function openAccount(id: string, reload = false) {
   user = id;
   set(EMPTY);
   const supabase = supabaseInBrowser();
-  const [saved, drafts] = await Promise.all([
+  const [saved, drafts, formats] = await Promise.all([
     supabase
       .from("saved_professors")
       .select("id:professor_id, name, department, q")
@@ -57,12 +60,19 @@ export async function openAccount(id: string, reload = false) {
       .from("drafts")
       .select("professor_id, q, subject, body, original_subject, original_body")
       .order("updated_at", { ascending: false }),
+    supabase
+      .from("starred_formats")
+      .select("format")
+      .order("starred_at", { ascending: false }),
   ]);
   if (user !== id) return;
-  if (saved.error || drafts.error) return set({ status: "failed" });
+  // Without that table the rest still works, and only starring a format fails.
+  const formatsFailed = formats.error && !NO_TABLE.includes(formats.error.code);
+  if (saved.error || drafts.error || formatsFailed) return set({ status: "failed" });
   set({
     status: "ready",
     saved: saved.data,
+    formats: (formats.data ?? []).map((row) => row.format),
     drafts: new Map(
       drafts.data.map((row) => [
         draftKey(row.professor_id, row.q),
@@ -120,6 +130,31 @@ export function toggleInAccount(professor: SavedProfessor) {
   });
 }
 
+export function toggleFormatInAccount(format: string) {
+  if (account.status !== "ready") return;
+  const before = account.formats;
+  const adding = !before.includes(format);
+  set({
+    formats: adding ? [format, ...before] : before.filter((name) => name !== format),
+    problem: "",
+  });
+  const row = { user_id: user, format };
+  stars = stars.then(async () => {
+    const table = supabaseInBrowser().from("starred_formats");
+    const { error } = await (adding
+      ? table.upsert(row, { onConflict: "user_id,format", ignoreDuplicates: true })
+      : table.delete().match(row));
+    if (!error || user !== row.user_id) return;
+    const others = account.formats.filter((name) => name !== format);
+    set({
+      formats: adding ? others : [format, ...others],
+      problem: NO_TABLE.includes(error.code)
+        ? "Starred formats aren’t turned on yet. Please try again another day."
+        : `Couldn’t ${adding ? "star" : "unstar"} that format. Check your connection and try again.`,
+    });
+  });
+}
+
 const sameDraft = (a: SavedDraft | null = null, b: SavedDraft | null = null) =>
   a?.subject === b?.subject &&
   a?.body === b?.body &&
@@ -162,10 +197,11 @@ async function sendAll() {
 
 export const hasUnsentDrafts = () => unsent.size > 0;
 
-/** Copies stars and drafts from this browser into the account. False if that failed. */
+/** Copies stars, drafts and starred formats from this browser into the account. False if that failed. */
 export async function addToAccount(
   saved: SavedProfessor[],
   drafts: [string, SavedDraft][],
+  formats: string[],
 ): Promise<boolean> {
   const supabase = supabaseInBrowser();
   // What the account already has wins, so nothing in it is overwritten.
@@ -186,6 +222,15 @@ export async function addToAccount(
           onConflict: "user_id,professor_id,q",
           ignoreDuplicates: true,
         }),
+    formats.length > 0 &&
+      supabase.from("starred_formats").upsert(
+        formats.map((format, i) => ({
+          user_id: user,
+          format,
+          starred_at: new Date(Date.now() - i * 1000).toISOString(),
+        })),
+        { onConflict: "user_id,format", ignoreDuplicates: true },
+      ),
   ]);
   if (results.some((result) => result && result.error)) return false;
   await openAccount(user, true);

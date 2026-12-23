@@ -16,6 +16,7 @@ export type Text = { subject: string; body: string };
 export type SavedDraft = Text & { original?: Text };
 
 export const SAVED_KEY = "saved-professors";
+export const FORMATS_KEY = "starred-formats";
 const DRAFT = "draft|";
 
 export const draftKey = (id: string, q: string) => `${DRAFT}${id}|${q}`;
@@ -36,6 +37,16 @@ export function parseSaved(stored: string | null): SavedProfessor[] {
     return Array.isArray(found)
       ? found.filter((s) => typeof s?.id === "string" && typeof s?.name === "string")
       : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The names of the starred email formats. */
+export function parseFormats(stored: string | null): string[] {
+  try {
+    const found: unknown = JSON.parse(stored ?? "[]");
+    return Array.isArray(found) ? found.filter((name) => typeof name === "string") : [];
   } catch {
     return [];
   }

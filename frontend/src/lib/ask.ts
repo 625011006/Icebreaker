@@ -8,6 +8,7 @@ export type Answer<Q, T> =
   | { status: "ready"; data: T }
   | { status: "missing" | "failed" | "signed out" };
 
+type What = "search" | "professor" | "formats";
 type Stored = Answer<unknown, unknown>;
 
 const KEEP = 30; // answers, so that Back is instant and shows the same draft
@@ -16,6 +17,7 @@ const answers = new Map<string, Stored>();
 const loading: Record<string, Stored> = {
   search: { status: "loading" },
   professor: { status: "loading" },
+  formats: { status: "loading" },
 };
 const listeners = new Set<() => void>();
 
@@ -29,7 +31,7 @@ function set(key: string, answer: Stored) {
 const keyOf = (what: string, question: unknown) => `${what} ${JSON.stringify(question)}`;
 
 /** Asks the server, again if it failed before. */
-export async function ask(what: "search" | "professor", question: unknown) {
+export async function ask(what: What, question: unknown) {
   const key = keyOf(what, question);
   set(key, loading[what]);
   try {
@@ -59,7 +61,7 @@ function subscribe(listener: () => void) {
 
 /** The answer to a question, asked once. Null while there is nothing to ask. */
 export function useAnswer<Q, T>(
-  what: "search" | "professor",
+  what: What,
   question: Q | null,
 ): Answer<Q, T> | null {
   const key = question && keyOf(what, question);

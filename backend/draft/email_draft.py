@@ -2,7 +2,7 @@
 
     from backend.draft.email_draft import draft_email
     draft_email(match, "dark matter")  # match comes from backend.match.engine
-    random_drafts(match, "dark matter", 10)  # the same facts in 10 random formats
+    all_drafts(match, "dark matter")  # the same facts in every format
 
 Nothing here calls an AI or the network, so a draft costs nothing. The wording comes
 from the formats in formats.txt. Every claim about the paper is copied
@@ -13,7 +13,6 @@ of guessing. Nothing is sent: the student edits the draft and sends it themselve
 from __future__ import annotations
 
 import html
-import random
 import re
 from dataclasses import dataclass
 
@@ -95,6 +94,7 @@ class Draft:
     body: str
     paper: dict | None  # the paper the draft is about
     warning: str = ""   # for the student, not part of the email
+    format: str = ""    # the name of its format
 
     @property
     def blanks(self) -> list[str]:
@@ -243,7 +243,7 @@ def _write(match: Match, interest: str, numbers: list[int]) -> list[Draft]:
                 "[Add one sentence about what caught your eye in the paper.]",
                 "question": suggested_question(prof, paper) or question}
         subject, body = style.fill(slots, about_paper=bool(paper))
-        drafts.append(Draft(match.email, subject, body, paper, warning))
+        drafts.append(Draft(match.email, subject, body, paper, warning, style.name))
     return drafts
 
 
@@ -252,6 +252,6 @@ def draft_email(match: Match, interest: str, number: int = 0) -> Draft:
     return _write(match, interest, [number])[0]
 
 
-def random_drafts(match: Match, interest: str, count: int) -> list[Draft]:
-    """Drafts in `count` different formats, picked at random."""
-    return _write(match, interest, random.sample(range(len(FORMATS)), count))
+def all_drafts(match: Match, interest: str) -> list[Draft]:
+    """One draft in each format, in the order of formats.txt."""
+    return _write(match, interest, list(range(len(FORMATS))))
