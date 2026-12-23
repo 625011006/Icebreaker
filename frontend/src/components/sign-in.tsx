@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { supabaseInBrowser } from "@/lib/supabase/browser";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/keys";
+import { link } from "@/lib/links";
 import { rememberPlace } from "@/lib/view";
 import { WhatIsKept } from "./what-is-kept";
 
@@ -60,6 +61,21 @@ export function SignIn({ failed }: { failed: boolean }) {
       <Button size="lg" className="mt-8 w-full" disabled={busy} onClick={signIn}>
         Continue with Google
       </Button>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Are you a professor?{" "}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            window.location.hash = link({ profile: true });
+            void signIn();
+          }}
+          className="cursor-pointer text-primary underline underline-offset-4"
+        >
+          Sign in with your UCI address
+        </button>{" "}
+        to say if you’re taking students, or to hide your profile.
+      </p>
       {problem && (
         <Alert variant="destructive" className="mt-4">
           <AlertDescription className="text-destructive">{problem}</AlertDescription>

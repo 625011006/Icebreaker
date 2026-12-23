@@ -8,7 +8,7 @@ export type Answer<Q, T> =
   | { status: "ready"; data: T }
   | { status: "missing" | "failed" | "signed out" };
 
-type What = "search" | "professor" | "formats";
+type What = "search" | "professor" | "formats" | "listing";
 type Stored = Answer<unknown, unknown>;
 
 const KEEP = 30; // answers, so that Back is instant and shows the same draft
@@ -18,6 +18,7 @@ const loading: Record<string, Stored> = {
   search: { status: "loading" },
   professor: { status: "loading" },
   formats: { status: "loading" },
+  listing: { status: "loading" },
 };
 const listeners = new Set<() => void>();
 
@@ -52,6 +53,12 @@ export async function ask(what: What, question: unknown) {
   } catch {
     set(key, { status: "failed" });
   }
+}
+
+/** Drops old lists and professors, after a change to one. What is on screen stays until asked again. */
+export function forgetProfessors() {
+  for (const key of [...answers.keys()])
+    if (key.startsWith("search ") || key.startsWith("professor ")) answers.delete(key);
 }
 
 function subscribe(listener: () => void) {

@@ -7,9 +7,11 @@ import {
 import type { ProfessorDetail } from "@/lib/api";
 import { draftKey } from "@/lib/browser-storage";
 import { type View, link } from "@/lib/links";
+import { hasAccounts } from "@/lib/supabase/keys";
 import { DraftEditor, type Picked } from "./draft-editor";
 import { BusyNote, OutreachTracker } from "./outreach-tracker";
 import { PaperLine } from "./paper-line";
+import { ProfileNote } from "./profile-note";
 import { StarButton } from "./star-button";
 
 /** The open professor: the draft first, and the background folded away below. */
@@ -22,7 +24,8 @@ export function ProfessorPanel({
   view: View;
   picked: Picked | null;
 }) {
-  const { id, name, department, draft, papers, summary } = professor;
+  const { id, name, department, draft, papers, summary, profile } = professor;
+  const title = profile?.title || professor.title;
   const interest = view.q;
   const about = draft.paper;
   const toKeep = { id, name, department, q: interest };
@@ -37,8 +40,8 @@ export function ProfessorPanel({
       </div>
       <p className="mt-2 text-muted-foreground">
         {[
-          professor.title,
-          professor.title.includes(department) ? "" : department,
+          title,
+          title.includes(department) ? "" : department,
           professor.school,
         ]
           .filter(Boolean)
@@ -56,8 +59,20 @@ export function ProfessorPanel({
             </a>
           </>
         )}
+        {hasAccounts && !profile && (
+          <>
+            {". "}
+            <a
+              href={link({ profile: true })}
+              className="text-primary underline underline-offset-4"
+            >
+              Is this you?
+            </a>
+          </>
+        )}
       </p>
 
+      {profile && <ProfileNote name={name} profile={profile} />}
       <BusyNote professorId={id} />
 
       {about && (

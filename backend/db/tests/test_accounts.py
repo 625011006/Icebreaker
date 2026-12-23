@@ -8,6 +8,7 @@ migration relies on are imitated below.
 """
 
 import glob
+import json
 import os
 import shutil
 import subprocess
@@ -27,6 +28,8 @@ create role authenticated nologin;
 create schema auth;
 create table auth.users (id uuid primary key, email text,
   created_at timestamptz default now(), last_sign_in_at timestamptz);
+create table auth.identities (user_id uuid references auth.users on delete cascade,
+  provider text, identity_data jsonb);
 create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema public, auth to anon, authenticated;
@@ -42,7 +45,7 @@ def program(name: str) -> str | None:
 
 
 @unittest.skipUnless(all(map(program, ("initdb", "pg_ctl", "psql"))), "needs PostgreSQL")
-class Accounts(unittest.TestCase):
+class Database(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # PostgreSQL refuses to run as root, which is what containers use.
@@ -97,6 +100,8 @@ class Accounts(unittest.TestCase):
             select public.count_usage('search');
             select public.count_usage('draft');""")
 
+
+class Accounts(Database):
     TABLES = ("saved_professors", "drafts", "daily_usage", "starred_formats", "outreach")
 
     def test_students_see_their_own_rows_and_nobody_elses(self):
@@ -203,6 +208,99 @@ class Accounts(unittest.TestCase):
         for view in ("users", "usage_by_day"):
             with self.assertRaisesRegex(PermissionError, "permission denied"):
                 self.as_student(ANA, f"select * from private.{view}")
+
+
+class ProfessorProfiles(Database):
+    """Ada is a professor. Ben is a student who would like to be one."""
+
+    def setUp(self):
+        super().setUp()
+        self.sql("truncate private.professor_addresses")
+        self.google(ANA, "Ada@uci.edu")
+        self.google(BEN, "ben@uci.edu")
+
+    def google(self, user, email, verified="true", provider="google"):
+        self.sql(f"""delete from auth.identities where user_id = '{user}';
+            insert into auth.identities values ('{user}', '{provider}',
+              '{{"email": "{email}", "email_verified": {verified}}}')""")
+
+    def claim(self, user, email="ada@uci.edu", **fields):
+        names = "".join(f", {name}" for name in fields)
+        values = "".join(f", '{value}'" for value in fields.values())
+        self.as_student(user, f"""insert into public.professor_profiles (email{names})
+            values ('{email}'{values})""")
+
+    def shown(self, user=BEN):
+        return json.loads(self.as_student(user, "select public.listed_profiles()"))
+
+    def refused(self, *args, **kwargs):
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.claim(*args, **kwargs)
+
+    def test_a_professor_claims_their_own_address_and_students_see_it(self):
+        self.claim(ANA, taking="yes", opening="Two students", correction="Not my paper")
+        [profile] = self.shown()
+        self.assertEqual((profile["email"], profile["taking"], profile["opening"]),
+                         ("ada@uci.edu", "yes", "Two students"))
+        self.assertNotIn("correction", profile)
+        self.assertEqual(self.sql("select correction from private.professor_profiles"),
+                         "Not my paper")
+
+    def test_nobody_claims_another_address(self):
+        self.refused(BEN)
+        self.claim(BEN, "ben@uci.edu")
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.as_student(BEN, "update public.professor_profiles set email = 'ada@uci.edu'")
+
+    def test_only_an_address_google_verified_counts(self):
+        # The account's own address is Ada's here, as after a password sign-up.
+        self.sql(f"update auth.users set email = 'ada@uci.edu' where id = '{BEN}'")
+        self.refused(BEN)
+        self.google(BEN, "ada@uci.edu", provider="email")
+        self.refused(BEN)
+        self.google(BEN, "ada@uci.edu", verified="false")
+        self.refused(BEN)
+
+    def test_nobody_reads_or_changes_anothers_profile(self):
+        self.claim(ANA, correction="Private", title="Professor")
+        self.assertEqual(
+            self.as_student(BEN, "select count(*) from public.professor_profiles"), "0")
+        self.as_student(BEN, "update public.professor_profiles set title = 'Clown'")
+        self.assertEqual(self.shown()[0]["title"], "Professor")
+        with self.assertRaisesRegex(PermissionError, "permission denied"):
+            self.as_student(BEN, "delete from public.professor_profiles")
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.as_student(ANA, f"update public.professor_profiles set user_id = '{BEN}'")
+        for text in ("select * from public.professor_profiles",
+                     "select public.listed_profiles()", "select public.my_professor_emails()"):
+            with self.assertRaisesRegex(PermissionError, "permission denied"):
+                self.as_student(None, text)
+
+    def test_a_hidden_profile_gives_nothing_else_away(self):
+        self.claim(ANA, hidden="true", about="Secret plans")
+        self.assertEqual(self.shown(), [{"email": "ada@uci.edu", "hidden": True}])
+
+    def test_an_opening_ends_and_the_browser_cannot_set_the_date(self):
+        self.claim(ANA, opening="Two students", updated_at="2099-01-01")
+        self.assertLess(self.shown()[0]["updated_at"], "2099")
+        self.sql("""alter table public.professor_profiles disable trigger all;
+            update public.professor_profiles set updated_at = now() - interval '91 days';
+            alter table public.professor_profiles enable trigger all""")
+        self.assertEqual(self.shown()[0]["opening"], "")
+
+    def test_only_the_owner_links_another_address(self):
+        link = "select private.link_professor('Ada@uci.edu', 'Ada.One@uci.edu')"
+        with self.assertRaisesRegex(PermissionError, "permission denied"):
+            self.as_student(ANA, link)
+        self.refused(ANA, "ada.one@uci.edu")
+        self.sql(link)
+        self.claim(ANA, "ada.one@uci.edu")
+        self.refused(BEN, "ada.one@uci.edu")
+
+    def test_deleting_the_account_removes_the_claim(self):
+        self.claim(ANA, hidden="true")
+        self.as_student(ANA, "select public.delete_my_account()")
+        self.assertEqual(self.shown(), [])
 
 
 if __name__ == "__main__":

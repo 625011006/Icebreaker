@@ -13,7 +13,7 @@ export function SearchForm({ view }: { view: View }) {
       onSubmit={(event) => {
         event.preventDefault();
         const q = String(new FormData(event.currentTarget).get("q")).trim();
-        window.location.hash = link({ ...view, q, p: "", list: "", formats: false });
+        window.location.hash = link({ ...view, q, p: "", list: "", formats: false, profile: false });
       }}
     >
       <Label

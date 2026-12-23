@@ -31,6 +31,7 @@ Working today:
 - An outreach tracker: students mark an email as sent, then as replied or meeting booked, and the site reminds them to follow up after a week. You can see the totals ([how](SUPABASE_SETUP.md#see-who-uses-the-site)).
 - Fewer, better emails: once 5 students mark an email to the same professor within a week, that professor leaves the top 5 matches for the others until it calms down. Copying an email that still has blanks or nothing personal in it shows a reminder.
 - Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors, drafts and starred formats follow the student, and you can see sign-ups and daily use.
+- Profiles that professors claim by signing in with their listed address: whether they take undergraduates, what they look for, how to contact them, and an opening that shows for 90 days to students whose search matches. They can also hide themselves. Students can filter the list by these ([how it works](SUPABASE_SETUP.md#professors-who-claim-their-profile)).
 
 Not built yet:
 - Papers and summaries for the last 121 professors: Arts, Law and 21 in Humanities.
@@ -84,7 +85,7 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/api/server.py` - answers the website's questions using the matching engine and the email drafts.
 - `go_live.py` - puts the website online with Vercel, or updates it there. See `docs/GO_LIVE.md`.
 - `frontend/` - the student-facing website.
-- `supabase/migrations/` - the database tables for accounts, saved professors, drafts, starred formats, sent emails and usage counts.
+- `supabase/migrations/` - the database tables for accounts, saved professors, drafts, starred formats, sent emails, professors' own profiles and usage counts.
 - `start.py` - starts the website and the matching engine together.
 - `docs/PROJECT_GUIDE.md` - this file.
 

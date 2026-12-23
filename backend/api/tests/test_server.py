@@ -81,6 +81,30 @@ class SiteTest(unittest.TestCase):
             {"name": "Biological Sciences", "departments": ["Ecology"]},
             {"name": "Physical Sciences", "departments": ["Chemistry"]}])
 
+    def test_professors_choose_how_they_are_listed(self):
+        cat = prof("Cat Three", paper("Glaciers"), email="Cat@uci.edu")
+        dan = prof("Dan Four", paper("Glaciers"), email="dan@uci.edu")
+        site = Site([ADA, BEN, cat, dan])
+        profiles = {"cat@uci.edu": {"taking": "yes", "opening": "Two students"},
+                    "dan@uci.edu": {"hidden": True, "taking": "yes"}}
+
+        def names(**asked):
+            return {p["name"] for p in site.search(profiles=profiles, **asked)["people"]}
+
+        self.assertEqual(names(interest="glaciers"), {"Ada One", "Cat Three"})
+        self.assertEqual(names(), {"Ada One", "Ben Two", "Cat Three"})
+        self.assertEqual(names(interest="glaciers", only="taking"), {"Cat Three"})
+        self.assertEqual(names(only="opening"), {"Cat Three"})
+        found = site.search("glaciers", profiles=profiles)
+        self.assertEqual(found["counts"], {"taking": 1, "opening": 1})
+        # A search with matches never falls back to those who don't match.
+        self.assertEqual(names(interest="coral", only="taking"), set())
+
+    def test_finds_a_professors_own_listing(self):
+        site = Site([prof("Cat Three", email="Cat@uci.edu")])
+        self.assertEqual(site.listing(["x@uci.edu", "cat@uci.edu"])["person"]["id"], "cat-three")
+        self.assertIsNone(site.listing(["x@uci.edu"])["person"])
+
     def test_same_name_gets_its_own_address(self):
         site = Site([prof("Ada One"), prof("Ada One", department="Physics")])
         self.assertEqual(site.professor("ada-one-2")["department"], "Physics")

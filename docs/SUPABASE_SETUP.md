@@ -29,7 +29,9 @@ email or the code. IceBreaker never needs the Supabase secret key.
 
 4. Do the same with [the starred formats file](../supabase/migrations/20261223010000_starred_formats.sql).
    Then do the same with [the outreach file](../supabase/migrations/20261223030000_outreach.sql),
-   which keeps track of the emails students send. If you set the site up before one of
+   which keeps track of the emails students send, and with
+   [the professor profiles file](../supabase/migrations/20261223040000_professor_profiles.sql),
+   which lets professors claim their profile. If you set the site up before one of
    these files existed, run just the ones you haven't run yet.
 
 Run each file once only. A second run says "already exists" and changes nothing.
@@ -106,6 +108,31 @@ students search for isn't recorded, except the topic of a saved professor or dra
 The sign-in page tells students what is kept. If you start keeping something else, change
 `frontend/src/components/what-is-kept.tsx` too.
 
+## Professors who claim their profile
+
+A professor signs in with Google like anyone else. If Google says they own the address
+they are listed with, the site offers them **Your profile**. There they can say whether
+they take undergraduates, post an opening, or hide themselves. Nobody else can edit it.
+
+```sql
+select * from private.professor_profiles;  -- who claimed one, and what they say is wrong
+```
+
+Every UCI professor can get a UCI Google account, but it may use another address than the
+one in our list, such as `abc123@uci.edu` for `my.name@uci.edu`. The site then says "No
+professor is listed with your address", and you can connect the two:
+
+1. Write to the address **in our list** and ask if they want this. Go on only if they
+   answer from there. Otherwise a student could take over a professor's profile.
+2. Run this with the address they sign in with first, and the listed one second:
+
+   ```sql
+   select private.link_professor('abc123@uci.edu', 'my.name@uci.edu');
+   ```
+
+If a professor deletes their account, their profile goes back to what UCI lists, even if
+it was hidden.
+
 ## If something goes wrong
 
 - **"Google sign-in isn't turned on in Supabase yet"**: redo the end of step 3.
@@ -118,5 +145,7 @@ The sign-in page tells students what is kept. If you start keeping something els
 - **"Your saved work didn't load"**: step 2 hasn't been run in this project.
 - **"Starred formats aren't turned on yet"**: the second file in step 2 hasn't been run.
 - **"Keeping track of emails isn't turned on yet"**: the third file in step 2 hasn't been run.
+- **A professor never sees "Your profile"**: the fourth file in step 2 hasn't been run, or
+  they sign in with another address (see above).
 - **You want the site without sign-in again**: empty both values in `.env.local` and
   restart.

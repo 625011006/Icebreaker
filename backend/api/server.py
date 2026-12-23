@@ -3,12 +3,16 @@
     python3 -m backend.api.server        # http://127.0.0.1:8000
 
     POST /api/search      {"interest": "dark matter", "school": "", "department": "",
-                           "limit": 50}
+                           "limit": 50, "only": "taking",
+                           "profiles": {"ada@uci.edu": {"hidden": false, "taking": "yes",
+                                                        "opening": "Two students"}}}
     POST /api/professor   {"id": "ada-one", "interest": "dark matter"}
+    POST /api/listing     {"emails": ["ada@uci.edu"]}
     POST /api/formats     {}
 
 What students type is sent in the body, because web hosts keep addresses in their logs.
-Only the website's own server calls this: on this computer it listens to nobody else,
+`profiles` is what professors who claimed their listing chose, which only the website can
+look up. Only the website's own server calls this: on this computer it listens to nobody else,
 and on Vercel it has no public address (see vercel.json). It sends no email. Standard
 library only. When the files in data/ change, the next request reads them again, so new
 professors show up without a restart.
@@ -39,7 +43,7 @@ from backend.match.text import CODE_NAME, count_terms, tokenize
 
 HOST, PORT = "127.0.0.1", 8000
 MAX_INTEREST = 300
-MAX_BODY = 10_000  # bytes
+MAX_BODY = 1_000_000  # bytes, enough for every professor to have a profile
 PAGE = 50  # professors in a list until the student asks for more
 
 
@@ -73,6 +77,10 @@ def in_formats(drafts: list[Draft]) -> list[dict]:
     return [{"name": d.format, "subject": d.subject, "body": d.body} for d in drafts]
 
 
+def email_of(prof: dict) -> str:
+    return (prof.get("email") or "").strip().lower()
+
+
 class Site:
     """Everything the pages show, as plain dictionaries. Does no networking."""
 
@@ -88,22 +96,46 @@ class Site:
                 key, n = f"{base}-{n}", n + 1
             self.by_id[key] = prof
             self.ids[id(prof)] = key
+        self.by_email = {email_of(p): p for p in self.by_id.values() if email_of(p)}
         self.with_papers = self.matcher.index.with_papers()
         self.schools = self._schools()
 
     def search(self, interest: str = "", school: str = "", department: str = "",
-               limit: int = PAGE) -> dict:
-        """The first `limit` professors who match, or of everyone if nobody does."""
+               limit: int = PAGE, profiles: dict[str, dict] | None = None,
+               only: str = "") -> dict:
+        """The first `limit` professors who match, or of everyone if nobody does.
+
+        Those who hid their listing are left out. `only` keeps those who are "taking"
+        students or have an "opening".
+        """
+        def chose(m: Match) -> dict:
+            return (profiles or {}).get(email_of(m.professor)) or {}
+
+        def passes(m: Match, what: str) -> bool:
+            return chose(m).get("taking") == "yes" if what == "taking" else bool(
+                chose(m).get("opening"))
+
         ranked = self.matcher.rank(interest, departments=[department] if department else None,
                                    schools=[school] if school else None)
+        ranked = [m for m in ranked if not chose(m).get("hidden")]
         matches = [m for m in ranked if m.score > 0]
+        counts = {what: sum(passes(m, what) for m in matches or ranked)
+                  for what in ("taking", "opening")}
+        if only in counts:
+            # Decided before filtering: if nobody who matches passes, the list is empty
+            # and doesn't fall back to people who don't match.
+            found = [m for m in matches or ranked if passes(m, only)]
+            matches, ranked = (found, []) if matches else ([], found)
         return {
             "total": len(self.by_id),
             "with_papers": self.with_papers,
             "schools": self.schools,
             "matching": len(matches),
             "listed": len(matches or ranked),
-            "people": [{**self._person(m.professor), **(self._why(m) if matches else {})}
+            "counts": counts,
+            "people": [{**self._person(m.professor), **(self._why(m) if matches else {}),
+                        "taking": chose(m).get("taking") or "",
+                        "opening": chose(m).get("opening") or ""}
                        for m in (matches or ranked)[:limit]],
         }
 
@@ -136,6 +168,13 @@ class Site:
                     "abstract": clean(draft.paper.get("abstract"))} if draft.paper else None,
             },
         }
+
+    def listing(self, emails: list[str]) -> dict:
+        """The professor listed with one of these addresses, if there is one."""
+        for email in emails:
+            if prof := self.by_email.get(email):
+                return {"person": self._person(prof), "email": email}
+        return {"person": None, "email": ""}
 
     def _schools(self) -> list[dict]:
         found: dict[str, set[str]] = {}
@@ -212,9 +251,13 @@ def make_app(data: Path = DATA) -> Callable:
 
         interest, site = text("interest")[:MAX_INTEREST], live.get()
         if path == "/api/search":
-            limit = asked.get("limit")
+            limit, profiles = asked.get("limit"), asked.get("profiles")
             return site.search(interest, text("school"), text("department"),
-                               limit if isinstance(limit, int) and limit > 0 else PAGE)
+                               limit if isinstance(limit, int) and limit > 0 else PAGE,
+                               profiles if isinstance(profiles, dict) else None, text("only"))
+        if path == "/api/listing":
+            emails = asked.get("emails")
+            return site.listing(emails if isinstance(emails, list) else [])
         if path == "/api/professor":
             return site.professor(text("id"), interest)
         if path == "/api/formats":

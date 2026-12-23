@@ -28,8 +28,8 @@ import { useSaved } from "@/lib/saved";
 import { hasAccounts } from "@/lib/supabase/keys";
 import { StarButton } from "./star-button";
 
-/** What one row needs. `note` says why the professor is in the list. */
-type Row = { id: string; name: string; department: string; note?: string };
+/** What one row needs. `note` says why the professor is in the list, `said` is theirs. */
+type Row = { id: string; name: string; department: string; note?: string; said?: string; opening?: string };
 
 const TOP = 5;
 const PAGE = 50; // how many more professors each press of "Show more" brings
@@ -40,11 +40,11 @@ const go = (view: Partial<View>) => {
 };
 
 /** Everything the list and the page need from one search. */
-export function useSearch({ q, school, department }: View) {
-  const about = JSON.stringify([q, school, department]);
+export function useSearch({ q, school, department, only }: View) {
+  const about = JSON.stringify([q, school, department, only]);
   const [more, setMore] = useState({ about, limit: PAGE });
   const limit = more.about === about ? more.limit : PAGE;
-  const question = { interest: q, school, department, limit };
+  const question = { interest: q, school, department, only, limit };
   const answer = useAnswer<typeof question, SearchResult>("search", question)!;
   const before = answer?.status === "loading" ? answer.before : undefined;
   const sameList =
@@ -53,6 +53,7 @@ export function useSearch({ q, school, department }: View) {
       before.question.interest,
       before.question.school,
       before.question.department,
+      before.question.only,
     ]) === about;
   return {
     status: answer?.status ?? "loading",
@@ -89,6 +90,9 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
             >
               <span className="block font-medium">{row.name}</span>
               <span className="block text-sm text-muted-foreground">{row.department}</span>
+              {row.said && (
+                <span className="line-clamp-2 text-sm break-words text-primary">{row.said}</span>
+              )}
               {row.note && (
                 <span className="block text-sm text-muted-foreground">{row.note}</span>
               )}
@@ -108,7 +112,15 @@ function Rows({ rows, view }: { rows: (Row & { q?: string })[]; view: View }) {
   );
 }
 
-function Filters({ view, schools }: { view: View; schools: School[] }) {
+function Filters({
+  view,
+  schools,
+  counts,
+}: {
+  view: View;
+  schools: School[];
+  counts: SearchResult["counts"] | undefined;
+}) {
   const shown = view.school
     ? schools.filter((s) => s.name === view.school)
     : schools;
@@ -157,6 +169,22 @@ function Filters({ view, schools }: { view: View; schools: School[] }) {
           ))}
         </SelectContent>
       </Select>
+      {/* Hidden until a professor has said something, because it would find nobody. */}
+      {(view.only !== "" || Boolean(counts?.taking || counts?.opening)) && (
+        <Select
+          value={view.only || EVERY}
+          onValueChange={(only) => go({ ...view, only: value(only) as View["only"] })}
+        >
+          <SelectTrigger aria-label="Taking students" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={EVERY}>Taking students or not</SelectItem>
+            <SelectItem value="taking">Taking students ({counts?.taking ?? 0})</SelectItem>
+            <SelectItem value="opening">With an opening ({counts?.opening ?? 0})</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 }
@@ -178,10 +206,18 @@ function Results({ view, search }: { view: View; search: Search }) {
         {status === "failed" ? "The list couldn’t be loaded." : "Searching…"}
       </p>
     );
-  const rows = found.people.map(({ id, name, department, papers, matched_terms }): Row => ({
+  const rows = found.people.map(({ id, name, department, papers, matched_terms, taking, opening }): Row => ({
     id,
     name,
     department,
+    opening,
+    said: opening
+      ? `Opening: ${opening}`
+      : taking === "yes"
+        ? "Taking students"
+        : taking === "no"
+          ? "Not taking students right now"
+          : undefined,
     note: [
       matched_terms &&
         (papers?.length
@@ -207,6 +243,21 @@ function Results({ view, search }: { view: View; search: Search }) {
       </Button>
     </div>
   );
+  if (view.only && found.listed === 0)
+    return (
+      <p className="px-5 py-6 text-muted-foreground">
+        {view.only === "taking"
+          ? "Nobody here has said that they take students."
+          : "Nobody here has posted an opening."}{" "}
+        Most professors haven’t filled in their profile yet, so it’s fine to ask the others.{" "}
+        <a
+          href={link({ ...view, only: "" })}
+          className="text-primary underline underline-offset-4"
+        >
+          Show the others
+        </a>
+      </p>
+    );
   if (found.matching === 0)
     return (
       <>
@@ -217,12 +268,15 @@ function Results({ view, search }: { view: View; search: Search }) {
         {showMore}
       </>
     );
-  const rest = found.matching - TOP;
-  const { top, rest: lower, moved } = splitTop(rows, busy, TOP);
+  const { top, rest: below, moved } = splitTop(rows, busy, TOP);
+  // An opening shows even when the professor ranks lower, so that students don't miss it.
+  const openings = below.filter((row) => row.opening);
+  const lower = below.filter((row) => !row.opening);
+  const rest = found.matching - TOP - openings.length;
   return (
     <>
       <Heading>
-        {rest > 0
+        {found.matching > TOP
           ? `Top ${TOP} matches`
           : `${found.matching} ${found.matching === 1 ? "match" : "matches"}`}
       </Heading>
@@ -232,6 +286,12 @@ function Results({ view, search }: { view: View; search: Search }) {
           {moved === 1 ? "1 closer match is" : `${moved} closer matches are`} listed lower,
           because several students emailed them this week.
         </p>
+      )}
+      {openings.length > 0 && (
+        <>
+          <Heading>More matches with an opening</Heading>
+          <Rows rows={openings} view={view} />
+        </>
       )}
       {rest > 0 && (
         <Accordion type="multiple">
@@ -345,7 +405,7 @@ export function ProfessorList({ view, search }: { view: View; search: Search }) 
         </TabsList>
       </div>
       <TabsContent value="results">
-        <Filters view={view} schools={search.schools} />
+        <Filters view={view} schools={search.schools} counts={search.found?.counts} />
         <Results view={view} search={search} />
       </TabsContent>
       <TabsContent value="saved">
