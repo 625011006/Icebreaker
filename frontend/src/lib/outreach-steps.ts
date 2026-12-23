@@ -18,7 +18,7 @@ export type Outreach = {
   remind_on: string | null;
 };
 
-const DAYS_TO_WAIT = 7;
+const WEEK = 7;
 
 /** Today where the student is, not in UTC, which is already tomorrow in the evening. */
 export function today(now = new Date()): string {
@@ -26,10 +26,10 @@ export function today(now = new Date()): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-/** The day to follow up on something from `day`. */
-export function weekAfter(day: string): string {
+/** The day that many days after `day`. */
+export function daysAfter(day: string, days = WEEK): string {
   const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + DAYS_TO_WAIT);
+  date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
 

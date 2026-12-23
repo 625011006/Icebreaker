@@ -1,8 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* shadcn/ui's colour names, in IceBreaker's colours. Dark mode follows the computer. */
+/* shadcn/ui's colour names, in IceBreaker's colours. lib/theme.ts sets data-theme. */
 :root {
+  color-scheme: light;
   --radius: 0.5rem;
   --background: #ffffff;
   --foreground: #15223b;
@@ -30,29 +31,28 @@
   --school-accent: #fecc07;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f1726;
-    --foreground: #e8edf6;
-    --card: #172238;
-    --card-foreground: #e8edf6;
-    --popover: #172238;
-    --popover-foreground: #e8edf6;
-    --primary: #8fb0ff;
-    --primary-foreground: #0f1726;
-    --secondary: #172238;
-    --secondary-foreground: #e8edf6;
-    --muted: #172238;
-    --muted-foreground: #a3afc4;
-    --accent: #22304d;
-    --accent-foreground: #e8edf6;
-    --destructive: #dc4c4c;
-    --border: #2b3850;
-    --input: #2b3850;
-    --ring: #8fb0ff;
-    --marker: #e8c92e;
-    --school: #5b92dc; /* UCI Blue is too dark to read here */
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0f1726;
+  --foreground: #e8edf6;
+  --card: #172238;
+  --card-foreground: #e8edf6;
+  --popover: #172238;
+  --popover-foreground: #e8edf6;
+  --primary: #8fb0ff;
+  --primary-foreground: #0f1726;
+  --secondary: #172238;
+  --secondary-foreground: #e8edf6;
+  --muted: #172238;
+  --muted-foreground: #a3afc4;
+  --accent: #22304d;
+  --accent-foreground: #e8edf6;
+  --destructive: #dc4c4c;
+  --border: #2b3850;
+  --input: #2b3850;
+  --ring: #8fb0ff;
+  --marker: #e8c92e;
+  --school: #5b92dc; /* UCI Blue is too dark to read here */
 }
 
 @theme inline {

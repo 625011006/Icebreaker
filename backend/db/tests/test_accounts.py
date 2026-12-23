@@ -210,6 +210,53 @@ class Accounts(Database):
                 self.as_student(ANA, f"select * from private.{view}")
 
 
+class StudentProfiles(Database):
+    PDF = r"'\x255044462d312e37'"  # %PDF-1.7
+
+    def setUp(self):
+        super().setUp()
+        self.as_student(ANA, f"""
+            insert into public.student_profiles (major, year) values ('Chemistry', 'second');
+            insert into public.student_resumes (name, content) values ('cv.pdf', {self.PDF});""")
+
+    def test_only_the_student_reaches_their_profile_and_resume(self):
+        for table, change in (("student_profiles", "major = 'Art'"),
+                              ("student_resumes", "name = 'other.pdf'")):
+            count = f"select count(*) from public.{table}"
+            self.assertEqual(self.as_student(ANA, count), "1", table)
+            self.assertEqual(self.as_student(BEN, count), "0", table)
+            self.as_student(BEN, f"update public.{table} set {change}")
+            self.as_student(BEN, f"delete from public.{table}")
+            self.assertEqual(self.sql(f"{count} where not ({change})"), "1", table)
+            with self.assertRaisesRegex(PermissionError, "permission denied", msg=table):
+                self.as_student(None, f"select * from public.{table}")
+            with self.assertRaisesRegex(PermissionError, "row-level security", msg=table):
+                self.as_student(ANA, f"update public.{table} set user_id = '{BEN}'")
+        for insert in (f"student_profiles (user_id) values ('{ANA}')",
+                       f"student_resumes values ('{ANA}', 'x.pdf', {self.PDF})"):
+            with self.assertRaisesRegex(PermissionError, "row-level security"):
+                self.as_student(BEN, f"insert into public.{insert}")
+
+    def test_a_resume_is_a_pdf_of_at_most_two_megabytes(self):
+        sized = "update public.student_resumes set content = '%PDF-'::bytea || " \
+                "decode(repeat('00', {}), 'hex')"
+        self.as_student(ANA, sized.format(2097152 - 5))
+        for refused in (sized.format(2097152 - 4),
+                        "update public.student_resumes set content = '<html>'::bytea"):
+            with self.assertRaisesRegex(PermissionError, "check constraint"):
+                self.as_student(ANA, refused)
+
+    def test_only_known_years_and_reminders_are_kept(self):
+        for refused in ("year = 'ninth'", "follow_up_days = 3"):
+            with self.assertRaisesRegex(PermissionError, "check constraint"):
+                self.as_student(ANA, f"update public.student_profiles set {refused}")
+
+    def test_deleting_the_account_deletes_the_profile_and_the_resume(self):
+        self.as_student(ANA, "select public.delete_my_account()")
+        for table in ("student_profiles", "student_resumes"):
+            self.assertEqual(self.sql(f"select count(*) from public.{table}"), "0")
+
+
 class ProfessorProfiles(Database):
     """Ada is a professor. Ben is a student who would like to be one."""
 

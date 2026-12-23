@@ -32,6 +32,8 @@ Working today:
 - Fewer, better emails: once 5 students mark an email to the same professor within a week, that professor leaves the top 5 matches for the others until it calms down. Copying an email that still has blanks or nothing personal in it shows a reminder.
 - Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors, drafts and starred formats follow the student, and you can see sign-ups and daily use.
 - Profiles that professors claim by signing in with their listed address: whether they take undergraduates, what they look for, how to contact them, and an opening that shows for 90 days to students whose search matches. They can also hide themselves. Students can filter the list by these ([how it works](SUPABASE_SETUP.md#professors-who-claim-their-profile)).
+- A welcome step for new students: they give their major and year, and a topic if they like, and get five professors to start with. A topic counts most. With a major alone, each student gets a different few from the departments that fit it (`frontend/src/lib/majors.ts`), so they don't all email the same five. They can skip it.
+- Student profiles: name, school (UCI only for now), major, year, interests, a few lines about them, and a resume only they can download. Drafts get their name, year and major filled in. Settings turn that off, change the follow-up reminder, and pick light or dark.
 
 Not built yet:
 - Papers and summaries for the last 121 professors: Arts, Law and 21 in Humanities.
@@ -39,7 +41,6 @@ Not built yet:
   We found no author we could confirm is them.
 - The last 7 in Biological Sciences: James Emerson, Matthew Evans, Audrey Chen Lew, Star Lee, Chenghan Li, Huixin Xu, Guiyun Yan.
   Each has a possible author, but nothing that confirms it is the same person.
-- A public address for the website, and student onboarding (major, year).
 
 The professor data has no database yet.
 It is flat files (CSV and JSON) produced by scripts.
@@ -85,7 +86,7 @@ When we cannot confirm someone, the row says why in `match_reason` and carries n
 - `backend/api/server.py` - answers the website's questions using the matching engine and the email drafts.
 - `go_live.py` - puts the website online with Vercel, or updates it there. See `docs/GO_LIVE.md`.
 - `frontend/` - the student-facing website.
-- `supabase/migrations/` - the database tables for accounts, saved professors, drafts, starred formats, sent emails, professors' own profiles and usage counts.
+- `supabase/migrations/` - the database tables for accounts, saved professors, drafts, starred formats, sent emails, professors' own profiles, student profiles and resumes, and usage counts.
 - `start.py` - starts the website and the matching engine together.
 - `docs/PROJECT_GUIDE.md` - this file.
 
@@ -179,7 +180,7 @@ Hosting (free tier) and email (students send via `mailto:` from their own accoun
 3. Wire the AI summaries. Done for both schools with Claude Sonnet, grounded only on the real abstract. Rerun the script when a school is added.
 
 4. Build the app. The first version is done: matching, the professor page and the draft editor.
-   Still to do: onboarding, and putting it online.
+   Onboarding and student profiles are done too, and the site can go online with `go_live.py`.
 
 ## Keeping data fresh (when we get there)
 

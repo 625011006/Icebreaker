@@ -1,6 +1,7 @@
 import "server-only";
 import { ask } from "./api";
 import type { Claim, Listing, ProfileShown } from "./claim";
+import { departmentsFor } from "./majors";
 import { hasAccounts } from "./supabase/keys";
 import { supabaseOnServer } from "./supabase/server";
 
@@ -25,18 +26,44 @@ async function listedProfiles(): Promise<Listed[] | Response> {
   return NOT_SET_UP.includes(error.code) ? [] : failed("the profiles", error.message);
 }
 
+/** Those several students emailed this week. It only changes the order, so failing is fine. */
+async function busyProfessors(): Promise<string[]> {
+  if (!hasAccounts) return [];
+  const { data } = await (await supabaseOnServer()).rpc("busy_professors");
+  return data ?? [];
+}
+
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-export async function search(question: Record<string, unknown>): Promise<Response> {
-  const listed = await listedProfiles();
-  if (listed instanceof Response) return listed;
-  const profiles = Object.fromEntries(
+/** What the matching engine needs to know of each claimed profile, by address. */
+const choices = (listed: Listed[]) =>
+  Object.fromEntries(
     listed.map((p) => [
       p.email,
       p.hidden ? { hidden: true } : { taking: p.taking, opening: p.opening },
     ]),
   );
-  return ask("search", { ...question, profiles });
+
+export async function search(question: Record<string, unknown>): Promise<Response> {
+  const listed = await listedProfiles();
+  if (listed instanceof Response) return listed;
+  return ask("search", { ...question, profiles: choices(listed) });
+}
+
+/** Professors for a major and interests. Each student gets their own pick of a department. */
+export async function suggest(
+  question: Record<string, unknown>,
+  studentId: string,
+): Promise<Response> {
+  const [listed, busy] = await Promise.all([listedProfiles(), busyProfessors()]);
+  if (listed instanceof Response) return listed;
+  return ask("suggest", {
+    interest: asText(question.interests),
+    departments: departmentsFor(asText(question.major)),
+    seed: studentId,
+    busy,
+    profiles: choices(listed),
+  });
 }
 
 export async function professor(question: Record<string, unknown>): Promise<Response> {
