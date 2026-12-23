@@ -3,7 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { type SavedDraft, type SavedProfessor, draftKey, splitDraftKey } from "./browser-storage";
 import type { Outreach } from "./outreach-steps";
+import { type StudentProfile, fromHex, toHex } from "./student-profile";
 import { supabaseInBrowser } from "./supabase/browser";
+
+/** The file's name and date, without the file. */
+export type Resume = { name: string; uploaded_at: string };
 
 /**
  * What a signed-in student has saved, loaded once and then kept in step with
@@ -16,11 +20,17 @@ export type Account = {
   formats: string[]; // names of starred email formats, newest first
   outreach: Outreach[]; // emails marked as sent
   busy: string[]; // ids of professors that several students emailed this week
+  /** What the student said about themselves. Null until they answered or skipped the welcome. */
+  profile: StudentProfile | null;
+  /** False until the owner has made the table for profiles. */
+  hasProfiles: boolean;
+  resume: Resume | null;
   /** What to tell the student when a change didn't reach the account. */
   problem: string;
 };
 
-const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], outreach: [], busy: [], problem: "" };
+const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], outreach: [], busy: [], profile: null, hasProfiles: false, resume: null, problem: "" };
+const PROFILE = "name, school, major, year, interests, about, fill_drafts, follow_up_days";
 const NOT_SAVED = "Your last change isn’t in your account yet.";
 /** What Supabase answers until the owner has run the newest file in supabase/migrations. */
 const NO_TABLE = ["PGRST205", "42P01"];
@@ -54,7 +64,7 @@ export async function openAccount(id: string, reload = false) {
   user = id;
   set(EMPTY);
   const supabase = supabaseInBrowser();
-  const [saved, drafts, formats, outreach, busy] = await Promise.all([
+  const [saved, drafts, formats, outreach, busy, profile, resume] = await Promise.all([
     supabase
       .from("saved_professors")
       .select("id:professor_id, name, department, q")
@@ -71,10 +81,12 @@ export async function openAccount(id: string, reload = false) {
       .from("outreach")
       .select("id:professor_id, name, department, q, status, sent_on, remind_on"),
     supabase.rpc("busy_professors"),
+    supabase.from("student_profiles").select(PROFILE).maybeSingle<StudentProfile>(),
+    supabase.from("student_resumes").select("name, uploaded_at").maybeSingle<Resume>(),
   ]);
   if (user !== id) return;
   // Without the newer tables the rest still works, and only what they hold can't be saved.
-  const newerFailed = [formats, outreach].some(
+  const newerFailed = [formats, outreach, profile, resume].some(
     ({ error }) => error && !NO_TABLE.includes(error.code),
   );
   if (saved.error || drafts.error || newerFailed) return set({ status: "failed" });
@@ -83,6 +95,9 @@ export async function openAccount(id: string, reload = false) {
     saved: saved.data,
     formats: (formats.data ?? []).map((row) => row.format),
     outreach: outreach.data ?? [],
+    profile: profile.data,
+    hasProfiles: !profile.error,
+    resume: resume.data,
     busy: busy.data ?? [], // only changes the order, so a failure stays silent
     drafts: new Map(
       drafts.data.map((row) => [
@@ -285,6 +300,57 @@ export async function addToAccount(
   if (results.some((result) => result && result.error)) return false;
   await openAccount(user, true);
   return account.status === "ready";
+}
+
+/** Saves the student's profile. False if that failed. */
+export async function saveProfile(profile: StudentProfile): Promise<boolean> {
+  const owner = user;
+  const { error } = await supabaseInBrowser()
+    .from("student_profiles")
+    .upsert(
+      { user_id: owner, ...profile, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" },
+    );
+  if (error) return false;
+  if (user === owner) set({ profile });
+  return true;
+}
+
+/** Goes on without the welcome step. If saving fails, only other browsers ask again. */
+export function skipWelcome(profile: StudentProfile) {
+  set({ profile });
+  void saveProfile(profile);
+}
+
+/** Puts a PDF in place of the resume. False if that failed. */
+export async function saveResume(name: string, content: Uint8Array): Promise<boolean> {
+  const owner = user;
+  const resume = { name, uploaded_at: new Date().toISOString() };
+  const { error } = await supabaseInBrowser()
+    .from("student_resumes")
+    .upsert({ user_id: owner, ...resume, content: toHex(content) }, { onConflict: "user_id" });
+  if (error) return false;
+  if (user === owner) set({ resume });
+  return true;
+}
+
+export async function removeResume(): Promise<boolean> {
+  const { error } = await supabaseInBrowser()
+    .from("student_resumes")
+    .delete()
+    .eq("user_id", user);
+  if (error) return false;
+  set({ resume: null });
+  return true;
+}
+
+/** The resume itself, which is only loaded when it is asked for. Null if that failed. */
+export async function loadResume(): Promise<Blob | null> {
+  const { data } = await supabaseInBrowser()
+    .from("student_resumes")
+    .select("content")
+    .maybeSingle<{ content: string }>();
+  return data && new Blob([fromHex(data.content)], { type: "application/pdf" });
 }
 
 /** Adds one to today's count of searches or opened drafts. Nothing else is sent. */

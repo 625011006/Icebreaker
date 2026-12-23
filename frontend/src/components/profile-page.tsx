@@ -119,7 +119,9 @@ function Form({ listing, onSaved }: { listing: Listing; onSaved: () => void }) {
 
   return (
     <article className="max-w-xl">
-      <h1 className="font-display text-3xl font-bold tracking-tight">Your profile</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight">
+        Your professor profile
+      </h1>
       <p className="mt-2 text-muted-foreground">
         You are listed as {person!.name}, {person!.department}. Everything here is
         optional, and students see it when they open your profile.

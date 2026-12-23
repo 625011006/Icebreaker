@@ -1,19 +1,20 @@
 "use client";
 
-import { StarIcon } from "lucide-react";
+import { StarIcon, UserIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useAccount } from "@/lib/account";
 import type { ProfessorDetail } from "@/lib/api";
 import { ask, forgetProfessors, useAnswer } from "@/lib/ask";
 import type { Listing } from "@/lib/claim";
 import { type View, link, readLink } from "@/lib/links";
 import type { Student } from "@/lib/supabase/server";
-import { useHash } from "@/lib/view";
-import { AccountMenu } from "./account-menu";
+import { useHash, useWelcomed } from "@/lib/view";
 import { AccountSync } from "./account-sync";
 import type { Picked } from "./draft-editor";
 import { Example, FormatsList } from "./formats-list";
 import { Logo } from "./logo";
+import { MatchesPage } from "./matches-page";
 import { Notice } from "./notice";
 import { FollowUpReminder } from "./outreach-tracker";
 import { ProfessorList, useSearch } from "./professor-list";
@@ -22,6 +23,8 @@ import { MINE, ProfilePage } from "./profile-page";
 import { SearchForm } from "./search-form";
 import { SearchIsDown } from "./search-is-down";
 import { SignIn } from "./sign-in";
+import { StudentPage } from "./student-page";
+import { Welcome } from "./welcome";
 
 /** The whole site for a student who is signed in, or for anyone without accounts. */
 export function Home({ student }: { student: Student | "off" }) {
@@ -33,6 +36,8 @@ export function Home({ student }: { student: Student | "off" }) {
 
 function Page({ student, view }: { student: Student | "off"; view: View }) {
   const { q, school, department, p, only, formats, profile } = view;
+  const account = useAccount();
+  const welcomed = useWelcomed(student === "off" ? "" : student.id, account.profile !== null);
   const format = formats ? view.format : "";
   const [picked, setPicked] = useState<Picked | null>(null);
   const search = useSearch(view);
@@ -42,6 +47,17 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
   const found = search.found;
   const mine = useAnswer<typeof MINE, Listing>("listing", student === "off" ? null : MINE);
   const own = mine?.status === "ready" ? mine.data : undefined;
+  // Without accounts there is nowhere to keep a profile, so these pages don't exist.
+  const me = view.me && student !== "off";
+  const matches = view.matches && account.hasProfiles;
+  const loading = account.status === "loading" || mine?.status === "loading";
+  // Only on the empty home page, so that a link to anything else still opens it.
+  const unwelcomed =
+    student !== "off" && !welcomed && !own?.person && link(view) === "#";
+  const welcome = unwelcomed && !loading && account.hasProfiles && !account.profile;
+  // These take the whole page, without the list of professors.
+  const waiting = (unwelcomed && loading) || (view.matches && account.status === "loading");
+  const alone = me || matches || welcome || waiting;
   // A phone has room for one: the formats, or what is open beside them.
   const listOnPhone = profile ? false : formats ? p || !format : !p;
 
@@ -51,9 +67,13 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
       : formats
         ? "Email formats | IceBreaker"
         : profile
-          ? "Your profile | IceBreaker"
-          : "IceBreaker";
-  }, [professor, formats, profile]);
+          ? "Your professor profile | IceBreaker"
+          : me
+            ? "Your profile | IceBreaker"
+            : matches
+              ? "Professors for you | IceBreaker"
+              : "IceBreaker";
+  }, [professor, formats, profile, me, matches]);
 
   function pick(name: string) {
     if (p) setPicked({ name });
@@ -67,41 +87,77 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
   if (search.status === "signed out" || opened?.status === "signed out")
     return <SignIn failed={false} />;
 
+  const header = (
+    <header className="flex items-center justify-between py-6">
+      <a href="#">
+        <Logo />
+      </a>
+      <div className="flex items-center gap-1">
+        {own?.person && (
+          <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+            <a href={link({ profile: true })} aria-current={profile ? "page" : undefined}>
+              Professor profile
+            </a>
+          </Button>
+        )}
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className={`text-muted-foreground ${own?.person ? "max-sm:hidden" : ""}`}
+        >
+          <a
+            href={link({ ...view, formats: true })}
+            aria-current={formats ? "page" : undefined}
+          >
+            <StarIcon className="max-sm:hidden" />
+            Email formats
+          </a>
+        </Button>
+        {student !== "off" && (
+          <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+            <a href={link({ me: true })} aria-current={me ? "page" : undefined}>
+              <UserIcon className="max-sm:hidden" />
+              {own?.person ? "Account" : "Profile"}
+            </a>
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+  const sync = student !== "off" && (
+    <AccountSync studentId={student.id} q={q} p={professor ? p : ""} />
+  );
+
+  if (alone && student !== "off")
+    return (
+      <main className="mx-auto max-w-6xl px-5 pb-12 sm:px-8 lg:pb-20">
+        {header}
+        {/* Someone new shouldn't have to answer two questions at once. */}
+        {welcome ? null : sync}
+        {me ? (
+          <StudentPage
+            email={student.email}
+            name={student.name}
+            isProfessor={Boolean(own?.person)}
+          />
+        ) : matches && account.profile ? (
+          <MatchesPage profile={account.profile} />
+        ) : matches || welcome ? (
+          <Welcome name={student.name} />
+        ) : (
+          <p role="status" className="text-lg text-muted-foreground">
+            Loading…
+          </p>
+        )}
+      </main>
+    );
+
   return (
     <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_21rem]">
       <main className="min-w-0 px-5 pb-12 sm:px-8 lg:pr-14 lg:pb-20">
-        <header className="flex items-center justify-between py-6">
-          <a href="#">
-            <Logo />
-          </a>
-          <div className="flex items-center gap-1">
-            {own?.person && (
-              <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-                <a href={link({ profile: true })} aria-current={profile ? "page" : undefined}>
-                  Your profile
-                </a>
-              </Button>
-            )}
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className={`text-muted-foreground ${own?.person ? "max-sm:hidden" : ""}`}
-            >
-              <a
-                href={link({ ...view, formats: true })}
-                aria-current={formats ? "page" : undefined}
-              >
-                <StarIcon className="max-sm:hidden" />
-                Email formats
-              </a>
-            </Button>
-            {student !== "off" && <AccountMenu email={student.email} />}
-          </div>
-        </header>
-        {student !== "off" && (
-          <AccountSync studentId={student.id} q={q} p={professor ? p : ""} />
-        )}
+        {header}
+        {sync}
         {own?.person && !own.claim && !profile && (
           <div className="mb-8">
             <Notice title={`${own.person.name}, students can find you here`}>
@@ -119,6 +175,16 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
         {!profile && (
           <div className={p || formats ? "" : "pt-6 lg:pt-24"}>
             <SearchForm view={view} />
+            {link(view) === "#" && (account.profile?.major || account.profile?.interests) && (
+              <p className="mt-4">
+                <a
+                  href={link({ matches: true })}
+                  className="text-primary underline underline-offset-4"
+                >
+                  See professors picked for you
+                </a>
+              </p>
+            )}
           </div>
         )}
         <div className={`${profile ? "mt-4" : "mt-10"} space-y-8 ${formats && listOnPhone ? "max-lg:hidden" : ""}`}>

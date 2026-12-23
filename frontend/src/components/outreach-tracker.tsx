@@ -22,14 +22,16 @@ import {
   isDue,
   shortDay,
   today,
-  weekAfter,
+  daysAfter,
 } from "@/lib/outreach-steps";
 import type { SavedProfessor } from "@/lib/saved";
 import { hasAccounts } from "@/lib/supabase/keys";
 
 /** Under the draft: whether the student sent it, and what came of it. */
 export function OutreachTracker({ professor }: { professor: SavedProfessor }) {
-  const { status } = useAccount();
+  const { status, profile } = useAccount();
+  const wait = profile?.follow_up_days ?? 7; // days, or 0 for no reminder
+  const reminder = (sent: string) => (wait ? daysAfter(sent, wait) : null);
   const mine = useOutreach().find((o) => o.id === professor.id);
   const change = (part: Partial<Outreach>) =>
     mine && setOutreach(mine.id, { ...mine, ...part });
@@ -41,8 +43,9 @@ export function OutreachTracker({ professor }: { professor: SavedProfessor }) {
           Did you send it?
         </h2>
         <p className="mt-1 text-muted-foreground">
-          Mark it here to keep track of replies. If a week goes by without one, IceBreaker
-          reminds you to follow up the next time you visit.
+          Mark it here to keep track of replies.
+          {wait > 0 &&
+            ` If ${wait === 7 ? "a week goes" : "two weeks go"} by without one, IceBreaker reminds you to follow up the next time you visit.`}
         </p>
         <Button
           type="button"
@@ -55,7 +58,7 @@ export function OutreachTracker({ professor }: { professor: SavedProfessor }) {
               ...professor,
               status: "sent",
               sent_on,
-              remind_on: weekAfter(sent_on),
+              remind_on: reminder(sent_on),
             });
           }}
         >
@@ -106,7 +109,7 @@ export function OutreachTracker({ professor }: { professor: SavedProfessor }) {
               change({
                 sent_on: target.value,
                 // No reminder stays no reminder.
-                remind_on: mine.remind_on && weekAfter(target.value),
+                remind_on: mine.remind_on && daysAfter(target.value, wait || undefined),
               });
             }}
           />
@@ -130,7 +133,7 @@ export function OutreachTracker({ professor }: { professor: SavedProfessor }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => change({ remind_on: weekAfter(today()) })}
+                onClick={() => change({ remind_on: daysAfter(today()) })}
               >
                 Remind me in a week
               </Button>

@@ -16,13 +16,17 @@ export type View = {
   format: string;
   /** Whether a professor's own profile is open, to edit. */
   profile: boolean;
+  /** Whether the student's own profile and settings are open. */
+  me: boolean;
+  /** Whether the professors for the student's major are open. */
+  matches: boolean;
 };
 
 /**
  * The link to a view. It is all behind a "#", which browsers never send to the server,
  * so what students search for doesn't end up in anyone's logs.
  */
-export function link({ q, school, department, p, only, list, formats, format, profile }: Partial<View>) {
+export function link({ q, school, department, p, only, list, formats, format, profile, me, matches }: Partial<View>) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (school) params.set("school", school);
@@ -32,8 +36,12 @@ export function link({ q, school, department, p, only, list, formats, format, pr
   if (list) params.set("list", list);
   if (formats) params.set("show", "formats");
   if (formats && format) params.set("format", format);
-  // One thing is open at a time, so links from the profile page lead away from it.
-  if (profile && !p && !formats) params.set("show", "profile");
+  // One thing is open at a time, so links from these pages lead away from it.
+  if (!p && !formats) {
+    if (profile) params.set("show", "profile");
+    else if (me) params.set("show", "me");
+    else if (matches) params.set("show", "matches");
+  }
   return `#${params}`;
 }
 
@@ -52,5 +60,7 @@ export function readLink(hash: string): View {
     formats: one("show") === "formats",
     format: one("format"),
     profile: one("show") === "profile",
+    me: one("show") === "me",
+    matches: one("show") === "matches",
   };
 }

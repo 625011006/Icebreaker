@@ -37,9 +37,11 @@ import {
 } from "@/lib/browser-storage";
 import { hasPersonalLine } from "@/lib/better-emails";
 import { saveDraft } from "@/lib/drafts";
+import { link } from "@/lib/links";
 import { useOutreach } from "@/lib/outreach";
 import { useSaved } from "@/lib/saved";
 import { formatTitle, useStarredFormats } from "@/lib/starred-formats";
+import { type StudentProfile, fillBlanks } from "@/lib/student-profile";
 import { hasAccounts } from "@/lib/supabase/keys";
 
 /** The blanks a draft leaves, such as "[your name]". They are listed by their first word
@@ -47,6 +49,13 @@ import { hasAccounts } from "@/lib/supabase/keys";
 const BLANK = /\[(?:your|year|major|relevant|skills|Add)\b[^\]]*\]/g;
 
 const same = (a: Text, b: Text) => a.subject === b.subject && a.body === b.body;
+
+/** The email with the student's name, year and major in it. */
+const filled = <T extends Text>(email: T, profile: StudentProfile | null): T => ({
+  ...email,
+  subject: fillBlanks(email.subject, profile),
+  body: fillBlanks(email.body, profile),
+});
 
 const asDraft = ({ subject, body }: Format) => {
   const text = { subject, body };
@@ -81,7 +90,7 @@ export function DraftEditor(props: Props) {
     : hasAccounts
       ? (account.drafts.get(props.storageKey) ?? null)
       : readBrowserDraft(props.storageKey);
-  return <Editor key={String(ready)} {...props} ready={ready} stored={stored} />;
+  return <Editor key={String(ready)} {...props} ready={ready} stored={stored} profile={account.profile} hasProfiles={account.hasProfiles} />;
 }
 
 function Editor({
@@ -92,10 +101,14 @@ function Editor({
   picked,
   ready,
   stored,
+  profile,
+  hasProfiles,
 }: Props & {
   /** Whether what the student saved has been read. */
   ready: boolean;
   stored: SavedDraft | null;
+  profile: StudentProfile | null;
+  hasProfiles: boolean;
 }) {
   const starredFormats = useStarredFormats();
   // The server shuffles the formats each time it is asked, even while this professor
@@ -105,7 +118,7 @@ function Editor({
     return [
       ...draft.formats.filter(isStarred),
       ...draft.formats.filter((f) => !isStarred(f)),
-    ];
+    ].map((f) => filled(f, profile));
   });
   const [{ text, original }, setDraft] = useState(() =>
     stored
@@ -123,7 +136,10 @@ function Editor({
 
   const edited = !same(text, original);
   // Unknown when the draft was saved before its format or the paper's data changed.
-  const current = formats.find((f) => same(f, original));
+  // One saved before the student filled in their profile still has its blanks.
+  const current = formats.find(
+    (f) => same(f, original) || same(f, filled(original, profile)),
+  );
 
   // A professor who is saved or was emailed keeps the same email, even without edits.
   const starred = useSaved().some((s) => s.id === professorId);
@@ -151,7 +167,7 @@ function Editor({
   }
 
   const another = () =>
-    formats[(formats.findIndex((f) => same(f, original)) + 1) % formats.length];
+    formats[(current ? formats.indexOf(current) + 1 : 0) % formats.length];
 
   function apply(format: Format) {
     setDraft(asDraft(format));
@@ -391,6 +407,15 @@ function Editor({
           {status}
         </span>
       </div>
+      {hasProfiles && /\[(year|major)\]/.test(text.body) && profile?.fill_drafts !== false && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Tired of filling in your name, year and major?{" "}
+          <a href={link({ me: true })} className="text-primary underline underline-offset-4">
+            Add them to your profile
+          </a>{" "}
+          and new drafts will have them.
+        </p>
+      )}
       {todo.length > 0 && (
         <Alert role="status" className="mt-4 p-5">
           <AlertTitle>Before you send it</AlertTitle>

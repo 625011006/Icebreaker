@@ -38,6 +38,14 @@ export type SearchResult = {
   counts: { taking: number; opening: number };
 };
 
+/** A professor to start with. `summary` is about their work, or else `paper` is a title. */
+export type Suggested = Matched & {
+  summary: string;
+  paper: string;
+  taking: "" | "yes" | "no";
+  opening: string;
+};
+
 /** An email in one format. The name is also what is stored when a student stars it. */
 export type Format = { name: string; subject: string; body: string };
 
@@ -64,7 +72,7 @@ export type ProfessorDetail = Matched & {
 const API = (process.env.ICEBREAKER_API ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 /** The matching engine's answer, 404 when there is no such professor, or 503. */
-export async function ask(what: "search" | "professor" | "formats" | "listing", question: unknown): Promise<Response> {
+export async function ask(what: "search" | "professor" | "formats" | "listing" | "suggest", question: unknown): Promise<Response> {
   try {
     const reply = await fetch(`${API}/api/${what}`, {
       method: "POST",

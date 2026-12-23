@@ -100,6 +100,51 @@ class SiteTest(unittest.TestCase):
         # A search with matches never falls back to those who don't match.
         self.assertEqual(names(interest="coral", only="taking"), set())
 
+    def test_suggests_matches_first_and_then_the_major(self):
+        cat = prof("Cat Three", paper("Volcanoes"), department="Physics")
+        dan = prof("Dan Four", department="Physics")
+        eve = prof("Eve Five", department="History")
+        site = Site([dan, eve, cat, ADA, BEN])
+
+        def names(*asked, **more):
+            return [p["name"] for p in site.suggest(*asked, **more)["people"]]
+
+        # Those with papers come before those without, and nobody comes from elsewhere.
+        self.assertEqual(names("", ["Physics"]), ["Cat Three", "Dan Four"])
+        self.assertEqual(names("glaciers", ["Physics"]), ["Ada One", "Cat Three", "Dan Four"])
+        self.assertEqual(names("", ["Physics"], busy=["cat-three"]), ["Dan Four", "Cat Three"])
+        self.assertEqual(len(names()), 5)
+        first = site.suggest("glaciers", ["Physics"])["people"][0]
+        self.assertEqual((first["matched_terms"], first["paper"]),
+                         (["glaciers"], "Melting Glaciers"))
+
+    def test_suggestions_respect_what_professors_chose(self):
+        people = [prof(f"{n} X", paper("Coral"), email=f"{n.lower()}@uci.edu")
+                  for n in ("Ann", "Bob", "Cid", "Dee")]
+        profiles = {"ann@uci.edu": {"hidden": True}, "bob@uci.edu": {"taking": "no"},
+                    "dee@uci.edu": {"taking": "yes"}}
+        for interest in ("", "coral"):
+            found = Site(people).suggest(interest, ["Chemistry"], profiles=profiles)["people"]
+            self.assertEqual({p["name"] for p in found}, {"Cid X", "Dee X"})
+        self.assertEqual(Site(people).suggest("", ["Chemistry"], profiles=profiles)
+                         ["people"][0]["name"], "Dee X")
+
+    def test_students_of_one_major_get_different_suggestions(self):
+        site = Site([prof(f"P{n} X", paper("Coral")) for n in range(40)])
+
+        def ids(seed):
+            return [p["id"] for p in site.suggest("", ["Chemistry"], seed)["people"]]
+
+        self.assertEqual(ids("ana"), ids("ana"))
+        self.assertGreater(len({p for n in range(20) for p in ids(str(n))}), 25)
+
+    def test_the_major_settles_only_close_calls(self):
+        near = prof("Near One", paper("Coral reefs", "Coral."), department="Physics")
+        far = prof("Far Two", paper("Coral reefs", "Coral."))
+        site = Site([far, near])
+        for major in ("Physics", "Chemistry"):
+            self.assertEqual(site.suggest("coral", [major])["people"][0]["department"], major)
+
     def test_finds_a_professors_own_listing(self):
         site = Site([prof("Cat Three", email="Cat@uci.edu")])
         self.assertEqual(site.listing(["x@uci.edu", "cat@uci.edu"])["person"]["id"], "cat-three")
@@ -179,6 +224,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(found["name"], "Ada One")
         found = ask("/api/search", '{"interest": 5, "limit": "all"}')
         self.assertEqual(found["listed"], 1)
+        found = ask("/api/suggest", '{"departments": "x", "busy": [5], "profiles": 1}')
+        self.assertEqual(len(found["people"]), 1)
         formats = ask("/api/formats", "{}")["formats"]
         self.assertEqual([f["name"] for f in formats], [f.name for f in FORMATS])
         self.assertTrue(all(f["body"] and f["good_for"] for f in formats))

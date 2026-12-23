@@ -31,7 +31,9 @@ email or the code. IceBreaker never needs the Supabase secret key.
    Then do the same with [the outreach file](../supabase/migrations/20261223030000_outreach.sql),
    which keeps track of the emails students send, and with
    [the professor profiles file](../supabase/migrations/20261223040000_professor_profiles.sql),
-   which lets professors claim their profile. If you set the site up before one of
+   which lets professors claim their profile, and with
+   [the student profiles file](../supabase/migrations/20261223220000_student_profiles.sql),
+   which adds the welcome step, student profiles and resumes. If you set the site up before one of
    these files existed, run just the ones you haven't run yet.
 
 Run each file once only. A second run says "already exists" and changes nothing.
@@ -111,7 +113,7 @@ The sign-in page tells students what is kept. If you start keeping something els
 ## Professors who claim their profile
 
 A professor signs in with Google like anyone else. If Google says they own the address
-they are listed with, the site offers them **Your profile**. There they can say whether
+they are listed with, the site offers them **Professor profile**. There they can say whether
 they take undergraduates, post an opening, or hide themselves. Nobody else can edit it.
 
 ```sql
@@ -133,6 +135,15 @@ professor is listed with your address", and you can connect the two:
 If a professor deletes their account, their profile goes back to what UCI lists, even if
 it was hidden.
 
+## What students say about themselves
+
+New students are asked for their major and year, and can skip it. Those, their interests, a
+few lines about them, their settings and one resume (a PDF of up to 2 MB) are in
+`public.student_profiles` and `public.student_resumes`. Professors and other students can't
+read them, and deleting an account deletes them. You can see them in Supabase, and the site
+tells students so. The free plan holds 500 MB in all, which you can follow in Supabase under
+**Usage**. That is over 200 resumes of the largest size, and most are much smaller.
+
 ## If something goes wrong
 
 - **"Google sign-in isn't turned on in Supabase yet"**: redo the end of step 3.
@@ -145,7 +156,9 @@ it was hidden.
 - **"Your saved work didn't load"**: step 2 hasn't been run in this project.
 - **"Starred formats aren't turned on yet"**: the second file in step 2 hasn't been run.
 - **"Keeping track of emails isn't turned on yet"**: the third file in step 2 hasn't been run.
-- **A professor never sees "Your profile"**: the fourth file in step 2 hasn't been run, or
+- **"Profiles aren't turned on yet", or new students see no welcome step**: the fifth file in
+  step 2 hasn't been run.
+- **A professor never sees "Professor profile"**: the fourth file in step 2 hasn't been run, or
   they sign in with another address (see above).
 - **You want the site without sign-in again**: empty both values in `.env.local` and
   restart.

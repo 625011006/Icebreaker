@@ -7,6 +7,8 @@
                            "profiles": {"ada@uci.edu": {"hidden": false, "taking": "yes",
                                                         "opening": "Two students"}}}
     POST /api/professor   {"id": "ada-one", "interest": "dark matter"}
+    POST /api/suggest     {"interest": "", "departments": ["Chemistry"], "seed": "any text",
+                           "busy": ["ada-one"], "profiles": {}}
     POST /api/listing     {"emails": ["ada@uci.edu"]}
     POST /api/formats     {}
 
@@ -20,6 +22,7 @@ professors show up without a restart.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
@@ -37,7 +40,7 @@ from backend.draft.formats import FORMATS
 from backend.match.build_index import open_index
 from backend.match.engine import DATA, Match, Matcher, Meanings, mentioned
 from backend.match.index import DiskIndex
-from backend.match.profile import paper_text
+from backend.match.profile import TRUSTED, paper_text
 from backend.match.related import load_related
 from backend.match.text import CODE_NAME, count_terms, tokenize
 
@@ -45,6 +48,10 @@ HOST, PORT = "127.0.0.1", 8000
 MAX_INTEREST = 300
 MAX_BODY = 1_000_000  # bytes, enough for every professor to have a profile
 PAGE = 50  # professors in a list until the student asks for more
+SUGGESTED = 5  # professors a new student starts with
+# How much more a match counts in a department of the student's major. Enough to settle
+# close calls: a chemist who wants to study brains should still see neuroscientists first.
+OWN_MAJOR = 1.25
 
 
 def slug(name: str) -> str:
@@ -139,6 +146,44 @@ class Site:
                        for m in (matches or ranked)[:limit]],
         }
 
+    def suggest(self, interest: str = "", departments: Iterable[str] = (), seed: str = "",
+                busy: Iterable[str] = (), profiles: dict[str, dict] | None = None) -> dict:
+        """The professors a new student could start with, best first.
+
+        Those who match the interest come first, and then others from the departments of
+        the student's major. A major alone fits everyone there equally well, so each
+        student (`seed`) gets their own few of them, and not all of them the same five.
+        Those who hid their listing or take nobody right now are left out.
+        """
+        own, busy = set(departments), set(busy)
+
+        def chose(m: Match) -> dict:
+            return (profiles or {}).get(email_of(m.professor)) or {}
+
+        def match_order(m: Match) -> tuple:
+            in_major = m.professor.get("department") in own
+            return self.ids[id(m.professor)] in busy, -m.score * (OWN_MAJOR if in_major else 1)
+
+        def major_order(m: Match) -> tuple:
+            prof, said = m.professor, chose(m)
+            key = self.ids[id(prof)]
+            known = prof.get("confidence") in TRUSTED and bool(
+                prof.get("papers") or prof.get("notable"))
+            return (key in busy, not known, not said.get("opening"), said.get("taking") != "yes",
+                    hashlib.sha256(f"{seed} {key}".encode()).digest())
+
+        ranked = [m for m in self.matcher.rank(interest)
+                  if not chose(m).get("hidden") and chose(m).get("taking") != "no"]
+        found = sorted((m for m in ranked if m.score > 0), key=match_order)[:SUGGESTED]
+        if len(found) < SUGGESTED:
+            rest = [m for m in ranked if m.score == 0
+                    and (not own or m.professor.get("department") in own)]
+            found += sorted(rest, key=major_order)[:SUGGESTED - len(found)]
+        return {"people": [{**self._person(m.professor), **self._why(m),
+                            **self._work(m.professor),
+                            "taking": chose(m).get("taking") or "",
+                            "opening": chose(m).get("opening") or ""} for m in found]}
+
     def professor(self, key: str, interest: str = "") -> dict | None:
         """One professor with a draft in every format, or None if there is no such professor.
 
@@ -157,8 +202,7 @@ class Site:
         return {
             **self._person(prof),
             **self._why(match),
-            "summary": clean(summary.get("research_summary"))
-            if summary.get("groundable") else "",
+            "summary": self._summary(prof),
             "summary_paper": clean(summary.get("_source_paper")),
             "draft": {
                 "to": draft.to,
@@ -190,6 +234,19 @@ class Site:
                 "department": prof.get("department") or "",
                 "school": prof.get("school") or "",
                 "profile_url": web_link(prof.get("profile_url"))}
+
+    @staticmethod
+    def _summary(prof: dict) -> str:
+        summary = prof.get("summary") or {}
+        return clean(summary.get("research_summary")) if summary.get("groundable") else ""
+
+    def _work(self, prof: dict) -> dict:
+        """What the professor works on: the AI's summary, or else the title of a paper."""
+        summary, paper = self._summary(prof), None
+        if not summary and prof.get("confidence") in TRUSTED:
+            papers = prof.get("papers")
+            paper = papers[0] if papers else prof.get("notable")
+        return {"summary": summary, "paper": clean((paper or {}).get("title"))}
 
     def _why(self, match: Match) -> dict:
         """The words and papers behind a match.
@@ -255,6 +312,14 @@ def make_app(data: Path = DATA) -> Callable:
             return site.search(interest, text("school"), text("department"),
                                limit if isinstance(limit, int) and limit > 0 else PAGE,
                                profiles if isinstance(profiles, dict) else None, text("only"))
+        if path == "/api/suggest":
+            def texts(name: str) -> list[str]:
+                value = asked.get(name)
+                return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+            profiles = asked.get("profiles")
+            return site.suggest(interest, texts("departments"), text("seed"), texts("busy"),
+                                profiles if isinstance(profiles, dict) else None)
         if path == "/api/listing":
             emails = asked.get("emails")
             return site.listing(emails if isinstance(emails, list) else [])

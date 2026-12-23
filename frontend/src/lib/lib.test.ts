@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { hasPersonalLine, splitTop } from "./better-emails.ts";
 import { draftKey, parseDraft, parseFormats, parseSaved, splitDraftKey } from "./browser-storage.ts";
 import { link, readLink } from "./links.ts";
-import { type Outreach, inOrder, isDue, parseOutreach, shortDay, today, weekAfter } from "./outreach-steps.ts";
+import { MAJORS, departmentsFor } from "./majors.ts";
+import { type Outreach, inOrder, isDue, parseOutreach, shortDay, today, daysAfter } from "./outreach-steps.ts";
+import { NEW_PROFILE, fillBlanks, fromHex, resumeProblem, toHex } from "./student-profile.ts";
 import { settingsProblem } from "./supabase/keys.ts";
 
 const URL_OK = "https://abcdefgh.supabase.co";
@@ -33,11 +36,15 @@ test("a wrong key or a dashboard address is refused", () => {
 });
 
 test("a link keeps everything behind the #, where servers can't see it", () => {
-  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", only: "taking" as const, list: "emailed" as const, formats: true, format: "very short", profile: false };
+  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", only: "taking" as const, list: "emailed" as const, formats: true, format: "very short", profile: false, me: false, matches: false };
   assert.match(link(view), /^#/);
   assert.deepEqual(readLink(link(view)), view);
   assert.equal(readLink(link({ profile: true })).profile, true);
   assert.equal(readLink(link({ profile: true, p: "ada" })).profile, false);
+  for (const page of ["me", "matches"] as const) {
+    assert.equal(readLink(link({ [page]: true }))[page], true);
+    assert.equal(readLink(link({ [page]: true, p: "ada" }))[page], false);
+  }
   assert.equal(link({}), "#");
   assert.equal(readLink("").q, "");
   assert.equal(readLink("#list=other").list, "");
@@ -73,7 +80,8 @@ const sent: Outreach = {
 };
 
 test("a follow-up is due a week later, unless they replied or it was turned off", () => {
-  assert.equal(weekAfter(sent.sent_on), sent.remind_on);
+  assert.equal(daysAfter(sent.sent_on), sent.remind_on);
+  assert.equal(daysAfter(sent.sent_on, 14), "2027-01-11");
   assert.equal(isDue(sent, "2027-01-03"), false);
   assert.equal(isDue(sent, "2027-01-04"), true);
   assert.equal(isDue({ ...sent, status: "replied" }, "2027-01-04"), false);
@@ -119,4 +127,50 @@ test("filling in the blanks isn't a personal line, but a sentence is", () => {
     hasPersonalLine(original, `${filled} I got curious about glaciers after a field trip to Alaska.`),
     true,
   );
+});
+
+test("a draft takes the student's name, year and major", () => {
+  const ana = { ...NEW_PROFILE, name: "Ana Lopez", major: "Economics", year: "third" as const };
+  const fill = (text: string, more = {}) => fillBlanks(text, { ...ana, ...more });
+  assert.equal(
+    fill("I'm [your name], a [year] [major] major with [skills]."),
+    "I'm Ana Lopez, a third-year Economics major with [skills].",
+  );
+  assert.equal(fill("I'm in my [year] year as a [major] major."), "I'm in my third year as an Economics major.");
+  assert.equal(fill("as a [major] major", { major: "Chemistry" }), "as a Chemistry major");
+  assert.equal(fill("Thanks,\n[year], [major]\n[year] year"), "Thanks,\nThird-year, Economics\nThird year");
+  assert.equal(fill("[your name]", { name: "$& Co" }), "$& Co");
+});
+
+test("what a student hasn't said stays a blank", () => {
+  const text = "I'm [your name], a [year] [major] major.";
+  assert.equal(fillBlanks(text, null), text);
+  assert.equal(fillBlanks(text, NEW_PROFILE), text);
+  assert.equal(fillBlanks(text, { ...NEW_PROFILE, name: "Ana", fill_drafts: false }), text);
+  assert.equal(
+    fillBlanks(text, { ...NEW_PROFILE, major: "Undeclared", year: "first" }),
+    "I'm [your name], a first-year [major] major.",
+  );
+});
+
+test("every major leads to departments that exist", () => {
+  const roster = readFileSync(new URL("../../../data/professors.csv", import.meta.url), "utf8");
+  for (const [major, departments] of Object.entries(MAJORS)) {
+    assert.ok(departments.length > 0, major);
+    for (const department of departments)
+      assert.ok(
+        roster.includes(`,${department.includes(",") ? `"${department}"` : department},`),
+        `${major}: ${department}`,
+      );
+  }
+  assert.deepEqual(departmentsFor("Undeclared"), []);
+  assert.deepEqual(departmentsFor("constructor"), []);
+});
+
+test("a resume is a small PDF, and comes back the way it went in", () => {
+  const pdf = new TextEncoder().encode("%PDF-1.7 \u00ff");
+  assert.equal(resumeProblem(pdf, pdf.length), "");
+  assert.match(resumeProblem(pdf, 3_000_000), /2 MB/);
+  assert.match(resumeProblem(new TextEncoder().encode("PK"), 2), /isn’t a PDF/);
+  assert.deepEqual(fromHex(toHex(pdf)), pdf);
 });
