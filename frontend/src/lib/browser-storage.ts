@@ -17,6 +17,7 @@ export type SavedDraft = Text & { original?: Text };
 
 export const SAVED_KEY = "saved-professors";
 export const FORMATS_KEY = "starred-formats";
+export const OUTREACH_KEY = "outreach";
 const DRAFT = "draft|";
 
 export const draftKey = (id: string, q: string) => `${DRAFT}${id}|${q}`;

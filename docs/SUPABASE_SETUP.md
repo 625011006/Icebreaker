@@ -28,7 +28,11 @@ email or the code. IceBreaker never needs the Supabase secret key.
    what. Go ahead. It should end with "Success. No rows returned".
 
 4. Do the same with [the starred formats file](../supabase/migrations/20261223010000_starred_formats.sql).
-   If you set the site up before that file existed, run just this one now.
+   Then do the same with [the outreach file](../supabase/migrations/20261223030000_outreach.sql),
+   which keeps track of the emails students send, and with
+   [the professor profiles file](../supabase/migrations/20261223040000_professor_profiles.sql),
+   which lets professors claim their profile. If you set the site up before one of
+   these files existed, run just the ones you haven't run yet.
 
 Run each file once only. A second run says "already exists" and changes nothing.
 
@@ -92,12 +96,42 @@ In Supabase, open **SQL Editor** and run one of these:
 ```sql
 select * from private.users;         -- each student: sign-up, last visit, searches, drafts
 select * from private.usage_by_day;  -- totals for each day
+select * from private.outreach_totals;   -- emails sent, replies and meetings so far
+select * from private.outreach_by_week;  -- the same for each week
 ```
+
+Students mark their own emails as sent and answered, so those numbers leave out anyone
+who doesn't. Replies take time, so the newest weeks look low at first.
 
 A search is counted once per visit, and reloading the page counts it again. What
 students search for isn't recorded, except the topic of a saved professor or draft.
 The sign-in page tells students what is kept. If you start keeping something else, change
 `frontend/src/components/what-is-kept.tsx` too.
+
+## Professors who claim their profile
+
+A professor signs in with Google like anyone else. If Google says they own the address
+they are listed with, the site offers them **Your profile**. There they can say whether
+they take undergraduates, post an opening, or hide themselves. Nobody else can edit it.
+
+```sql
+select * from private.professor_profiles;  -- who claimed one, and what they say is wrong
+```
+
+Every UCI professor can get a UCI Google account, but it may use another address than the
+one in our list, such as `abc123@uci.edu` for `my.name@uci.edu`. The site then says "No
+professor is listed with your address", and you can connect the two:
+
+1. Write to the address **in our list** and ask if they want this. Go on only if they
+   answer from there. Otherwise a student could take over a professor's profile.
+2. Run this with the address they sign in with first, and the listed one second:
+
+   ```sql
+   select private.link_professor('abc123@uci.edu', 'my.name@uci.edu');
+   ```
+
+If a professor deletes their account, their profile goes back to what UCI lists, even if
+it was hidden.
 
 ## If something goes wrong
 
@@ -110,5 +144,8 @@ The sign-in page tells students what is kept. If you start keeping something els
   without use. Open the project in the dashboard and press **Restore**.
 - **"Your saved work didn't load"**: step 2 hasn't been run in this project.
 - **"Starred formats aren't turned on yet"**: the second file in step 2 hasn't been run.
+- **"Keeping track of emails isn't turned on yet"**: the third file in step 2 hasn't been run.
+- **A professor never sees "Your profile"**: the fourth file in step 2 hasn't been run, or
+  they sign in with another address (see above).
 - **You want the site without sign-in again**: empty both values in `.env.local` and
   restart.
