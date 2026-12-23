@@ -80,6 +80,8 @@ export function AccountMenu({ email }: { email: string }) {
                 <AlertDialogDescription>
                   This deletes your saved professors, your drafts, your starred
                   formats and everything else IceBreaker keeps about you. It can’t be undone.
+                  If you’re a professor, your profile goes back to what UCI lists, even if
+                  you had hidden it.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

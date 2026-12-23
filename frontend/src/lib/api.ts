@@ -1,4 +1,5 @@
 import "server-only";
+import type { ProfileShown } from "./claim";
 
 /** Text in pieces. `hit` marks the words that matched. */
 export type Pieces = { text: string; hit: boolean }[];
@@ -32,7 +33,9 @@ export type SearchResult = {
   /** How long the whole list is. `people` is the first part of it. */
   listed: number;
   /** Those who match, or everyone when nobody does. */
-  people: (Person & Partial<Matched>)[];
+  people: (Person & Partial<Matched> & { taking: "" | "yes" | "no"; opening: string })[];
+  /** How many of them take students or have an opening. Not narrowed by `only`. */
+  counts: { taking: number; opening: number };
 };
 
 /** An email in one format. The name is also what is stored when a student stars it. */
@@ -53,13 +56,15 @@ export type ProfessorDetail = Matched & {
   summary: string;
   summary_paper: string;
   draft: Draft;
+  /** What the professor says about themselves, once they claimed their profile. */
+  profile: ProfileShown | null;
 };
 
 /** start.py or Vercel passes the address. The fallback fits `python3 -m backend.api.server`. */
 const API = (process.env.ICEBREAKER_API ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 /** The matching engine's answer, 404 when there is no such professor, or 503. */
-export async function ask(what: "search" | "professor" | "formats", question: unknown): Promise<Response> {
+export async function ask(what: "search" | "professor" | "formats" | "listing", question: unknown): Promise<Response> {
   try {
     const reply = await fetch(`${API}/api/${what}`, {
       method: "POST",

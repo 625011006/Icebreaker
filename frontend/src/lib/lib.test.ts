@@ -31,9 +31,11 @@ test("a wrong key or a dashboard address is refused", () => {
 });
 
 test("a link keeps everything behind the #, where servers can't see it", () => {
-  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", saved: true, formats: true, format: "very short" };
+  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", only: "taking" as const, saved: true, formats: true, format: "very short", profile: false };
   assert.match(link(view), /^#/);
   assert.deepEqual(readLink(link(view)), view);
+  assert.equal(readLink(link({ profile: true })).profile, true);
+  assert.equal(readLink(link({ profile: true, p: "ada" })).profile, false);
   assert.equal(link({}), "#");
   assert.equal(readLink("").q, "");
 });

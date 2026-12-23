@@ -4,7 +4,8 @@ import { StarIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ProfessorDetail } from "@/lib/api";
-import { ask, useAnswer } from "@/lib/ask";
+import { ask, forgetProfessors, useAnswer } from "@/lib/ask";
+import type { Listing } from "@/lib/claim";
 import { type View, link, readLink } from "@/lib/links";
 import type { Student } from "@/lib/supabase/server";
 import { useHash } from "@/lib/view";
@@ -15,6 +16,7 @@ import { Example, FormatsList } from "./formats-list";
 import { Notice } from "./notice";
 import { ProfessorList, useSearch } from "./professor-list";
 import { ProfessorPanel } from "./professor-panel";
+import { MINE, ProfilePage } from "./profile-page";
 import { SearchForm } from "./search-form";
 import { SearchIsDown } from "./search-is-down";
 import { SignIn } from "./sign-in";
@@ -28,7 +30,7 @@ export function Home({ student }: { student: Student | "off" }) {
 }
 
 function Page({ student, view }: { student: Student | "off"; view: View }) {
-  const { q, school, department, p, formats } = view;
+  const { q, school, department, p, only, formats, profile } = view;
   const format = formats ? view.format : "";
   const [picked, setPicked] = useState<Picked | null>(null);
   const search = useSearch(view);
@@ -36,16 +38,20 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
   const opened = useAnswer<typeof question, ProfessorDetail>("professor", question);
   const professor = opened?.status === "ready" ? opened.data : null;
   const found = search.found;
+  const mine = useAnswer<typeof MINE, Listing>("listing", student === "off" ? null : MINE);
+  const own = mine?.status === "ready" ? mine.data : undefined;
   // A phone has room for one: the formats, or what is open beside them.
-  const listOnPhone = formats ? p || !format : !p;
+  const listOnPhone = profile ? false : formats ? p || !format : !p;
 
   useEffect(() => {
     document.title = professor
       ? `Email to ${professor.name} | IceBreaker`
       : formats
         ? "Email formats | IceBreaker"
-        : "IceBreaker";
-  }, [professor, formats]);
+        : profile
+          ? "Your profile | IceBreaker"
+          : "IceBreaker";
+  }, [professor, formats, profile]);
 
   function pick(name: string) {
     if (p) setPicked({ name });
@@ -67,7 +73,19 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
             IceBreaker
           </a>
           <div className="flex items-center gap-1">
-            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+            {own?.person && (
+              <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+                <a href={link({ profile: true })} aria-current={profile ? "page" : undefined}>
+                  Your profile
+                </a>
+              </Button>
+            )}
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className={`text-muted-foreground ${own?.person ? "max-sm:hidden" : ""}`}
+            >
               <a
                 href={link({ ...view, formats: true })}
                 aria-current={formats ? "page" : undefined}
@@ -82,10 +100,26 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
         {student !== "off" && (
           <AccountSync studentId={student.id} q={q} p={professor ? p : ""} />
         )}
-        <div className={p || formats ? "" : "pt-6 lg:pt-24"}>
-          <SearchForm view={view} />
-        </div>
-        <div className={`mt-10 space-y-8 ${formats && listOnPhone ? "max-lg:hidden" : ""}`}>
+        {own?.person && !own.claim && !profile && (
+          <div className="mb-8">
+            <Notice title={`${own.person.name}, students can find you here`}>
+              Say whether you’re taking undergraduates and how to contact you, or hide
+              your profile.{" "}
+              <a
+                href={link({ profile: true })}
+                className="text-primary underline underline-offset-4"
+              >
+                Set up your profile
+              </a>
+            </Notice>
+          </div>
+        )}
+        {!profile && (
+          <div className={p || formats ? "" : "pt-6 lg:pt-24"}>
+            <SearchForm view={view} />
+          </div>
+        )}
+        <div className={`${profile ? "mt-4" : "mt-10"} space-y-8 ${formats && listOnPhone ? "max-lg:hidden" : ""}`}>
           {found?.with_papers === 0 && (
             <Notice title="Papers aren’t available yet">
               For now, a search can only match names and departments.
@@ -99,7 +133,17 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
               Back to the list
             </a>
           )}
-          {formats && !p ? (
+          {profile ? (
+            <ProfilePage
+              answer={mine}
+              signedInAs={student === "off" ? "" : student.email}
+              onSaved={() => {
+                forgetProfessors();
+                search.retry();
+                void ask("listing", MINE);
+              }}
+            />
+          ) : formats && !p ? (
             <Example name={format} />
           ) : opened?.status === "failed" || (!p && search.status === "failed") ? (
             <SearchIsDown
@@ -123,7 +167,7 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
             <Notice title="This professor isn’t in the list anymore">
               Search for a topic or pick someone else.
             </Notice>
-          ) : q && search.status === "ready" && found?.matching === 0 ? (
+          ) : q && search.status === "ready" && !only && found?.matching === 0 ? (
             <Notice title="No professor’s papers use those words">
               Try other words for the same topic, or the name of a method or
               object. “Glaciers” finds more than “cold places”.
@@ -139,7 +183,7 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
       </main>
       {/* On a phone the open professor or example takes the whole screen. */}
       <aside
-        key={formats ? "formats" : view.saved ? "saved" : `${q}|${school}|${department}`}
+        key={formats ? "formats" : view.saved ? "saved" : `${q}|${school}|${department}|${only}`}
         aria-label={formats ? "Email formats" : "Professors"}
         className={`lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto lg:border-x ${
           listOnPhone ? "" : "hidden"

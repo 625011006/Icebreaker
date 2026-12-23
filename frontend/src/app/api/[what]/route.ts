@@ -1,4 +1,5 @@
 import { ask } from "@/lib/api";
+import { listing, professor, search } from "@/lib/profiles";
 import { getStudent } from "@/lib/supabase/server";
 
 /**
@@ -7,8 +8,12 @@ import { getStudent } from "@/lib/supabase/server";
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/[what]">) {
   const { what } = await params;
-  if (what !== "search" && what !== "professor" && what !== "formats") return new Response(null, { status: 404 });
+  if (!["search", "professor", "formats", "listing"].includes(what))
+    return new Response(null, { status: 404 });
   if (!(await getStudent())) return new Response(null, { status: 401 });
-  const question: unknown = await request.json().catch(() => null);
-  return ask(what, question);
+  const question = Object(await request.json().catch(() => null));
+  if (what === "search") return search(question);
+  if (what === "professor") return professor(question);
+  if (what === "listing") return listing();
+  return ask("formats", question);
 }

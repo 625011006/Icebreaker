@@ -8,9 +8,11 @@ export function WhatIsKept() {
         <li>professors you star and drafts you save or edit, with the topic you searched for</li>
         <li>the email formats you star</li>
         <li>how many searches you make and drafts you open each day</li>
+        <li>if you’re a professor, what you write in your profile</li>
       </ul>
       <p>
-        The person who runs IceBreaker can see all of this. Other students can’t.
+        The person who runs IceBreaker can see all of this. Other students can’t,
+        except a professor’s profile, which everyone who signs in can read.
         Your other searches aren’t recorded, and IceBreaker can’t read or send
         your email. You can delete your account at any time.
       </p>
