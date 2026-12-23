@@ -39,7 +39,9 @@ npx shadcn@latest add card
 ```
 
 Colours are in `src/app/globals.css` under shadcn's names, such as `primary` and
-`muted-foreground`. `marker` is ours: the yellow behind the student's own words.
+`muted-foreground`. `marker` is ours: the yellow behind the student's own words. `school` and
+`school-accent` are too: the logo's blue and gold. For another school, change them there
+and in `src/app/icon.svg` and `favicon.ico`, the picture in the browser tab.
 
 The first components were written by hand to match shadcn's "new-york" style, because
 its download site couldn't be reached at the time. `npx shadcn@latest add button --diff`

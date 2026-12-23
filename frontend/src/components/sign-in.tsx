@@ -7,6 +7,7 @@ import { supabaseInBrowser } from "@/lib/supabase/browser";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/keys";
 import { link } from "@/lib/links";
 import { rememberPlace } from "@/lib/view";
+import { Logo } from "./logo";
 import { WhatIsKept } from "./what-is-kept";
 
 /** Asks Supabase first, because Google's page would only show a bare error. */
@@ -51,7 +52,7 @@ export function SignIn({ failed }: { failed: boolean }) {
 
   return (
     <main className="mx-auto max-w-md px-5 py-16 lg:py-28">
-      <p className="font-display text-xl font-bold">IceBreaker</p>
+      <Logo />
       <h1 className="mt-10 font-display text-3xl font-bold tracking-tight">
         Find a UCI professor to do research with
       </h1>
