@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useAccount } from "@/lib/account";
 import { link } from "@/lib/links";
-import { setOutreach, useOutreach } from "@/lib/outreach";
+import { setOutreach, useBusy, useOutreach } from "@/lib/outreach";
 import {
   type Outreach,
   STATUSES,
@@ -148,6 +148,22 @@ export function OutreachTracker({ professor }: { professor: SavedProfessor }) {
         I didn’t send it
       </Button>
     </section>
+  );
+}
+
+/** Above the draft, when this professor already got several emails this week. */
+export function BusyNote({ professorId }: { professorId: string }) {
+  const busy = useBusy().includes(professorId);
+  const emailed = useOutreach().some((o) => o.id === professorId);
+  if (!busy || emailed) return null;
+  return (
+    <Alert role="note" className="mt-8 p-5">
+      <AlertTitle>Several students emailed them this week</AlertTitle>
+      <AlertDescription>
+        You may get a better answer if you wait a week or start with someone else. Save them
+        for later so you don’t lose them.
+      </AlertDescription>
+    </Alert>
   );
 }
 

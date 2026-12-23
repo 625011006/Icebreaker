@@ -20,8 +20,9 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { School, SearchResult } from "@/lib/api";
 import { ask, useAnswer } from "@/lib/ask";
+import { splitTop } from "@/lib/better-emails";
 import { type View, link } from "@/lib/links";
-import { useOutreach } from "@/lib/outreach";
+import { useBusy, useOutreach } from "@/lib/outreach";
 import { STATUSES, inOrder, isDue, shortDay } from "@/lib/outreach-steps";
 import { useSaved } from "@/lib/saved";
 import { hasAccounts } from "@/lib/supabase/keys";
@@ -170,6 +171,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 
 function Results({ view, search }: { view: View; search: Search }) {
   const { found, status } = search;
+  const busy = useBusy();
   if (!found)
     return (
       <p role="status" className="px-5 py-6 text-muted-foreground">
@@ -180,11 +182,15 @@ function Results({ view, search }: { view: View; search: Search }) {
     id,
     name,
     department,
-    note:
+    note: [
       matched_terms &&
-      (papers?.length
-        ? `Mentions ${matched_terms.join(", ")}`
-        : "Only the name or department matches"),
+        (papers?.length
+          ? `Mentions ${matched_terms.join(", ")}`
+          : "Only the name or department matches"),
+      busy.includes(id) && "Several students emailed them this week",
+    ]
+      .filter(Boolean)
+      .join(". "),
   }));
   const showMore = found.listed > rows.length && (
     <div className="px-5 py-4">
@@ -212,6 +218,7 @@ function Results({ view, search }: { view: View; search: Search }) {
       </>
     );
   const rest = found.matching - TOP;
+  const { top, rest: lower, moved } = splitTop(rows, busy, TOP);
   return (
     <>
       <Heading>
@@ -219,7 +226,13 @@ function Results({ view, search }: { view: View; search: Search }) {
           ? `Top ${TOP} matches`
           : `${found.matching} ${found.matching === 1 ? "match" : "matches"}`}
       </Heading>
-      <Rows rows={rows.slice(0, TOP)} view={view} />
+      <Rows rows={top} view={view} />
+      {moved > 0 && (
+        <p className="border-b px-5 py-3 text-sm text-muted-foreground">
+          {moved === 1 ? "1 closer match is" : `${moved} closer matches are`} listed lower,
+          because several students emailed them this week.
+        </p>
+      )}
       {rest > 0 && (
         <Accordion type="multiple">
           <AccordionItem value="rest">
@@ -227,7 +240,7 @@ function Results({ view, search }: { view: View; search: Search }) {
               {rest} lower-ranked {rest === 1 ? "match" : "matches"}
             </AccordionTrigger>
             <AccordionContent className="border-t pb-0">
-              <Rows rows={rows.slice(TOP)} view={view} />
+              <Rows rows={lower} view={view} />
               {showMore}
             </AccordionContent>
           </AccordionItem>

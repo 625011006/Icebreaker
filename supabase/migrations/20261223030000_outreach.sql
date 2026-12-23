@@ -30,6 +30,19 @@ create policy "Students manage their own outreach"
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+-- The professors that 5 or more students emailed in the last week, so that the website can
+-- suggest others first. It gives no numbers and never says who emailed them.
+create function public.busy_professors() returns setof text
+language sql stable security definer set search_path = ''
+as $$
+  select professor_id from public.outreach
+  where sent_on between current_date - 7 and current_date + 1
+  group by professor_id having count(*) >= 5
+$$;
+
+revoke all on function public.busy_professors() from public, anon;
+grant execute on function public.busy_professors() to authenticated;
+
 -- Two more reports for the owner. A booked meeting counts as a reply too. In the SQL Editor:
 --   select * from private.outreach_totals;
 --   select * from private.outreach_by_week;

@@ -15,11 +15,12 @@ export type Account = {
   drafts: ReadonlyMap<string, SavedDraft>;
   formats: string[]; // names of starred email formats, newest first
   outreach: Outreach[]; // emails marked as sent
+  busy: string[]; // ids of professors that several students emailed this week
   /** What to tell the student when a change didn't reach the account. */
   problem: string;
 };
 
-const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], outreach: [], problem: "" };
+const EMPTY: Account = { status: "loading", saved: [], drafts: new Map(), formats: [], outreach: [], busy: [], problem: "" };
 const NOT_SAVED = "Your last change isn’t in your account yet.";
 /** What Supabase answers until the owner has run the newest file in supabase/migrations. */
 const NO_TABLE = ["PGRST205", "42P01"];
@@ -53,7 +54,7 @@ export async function openAccount(id: string, reload = false) {
   user = id;
   set(EMPTY);
   const supabase = supabaseInBrowser();
-  const [saved, drafts, formats, outreach] = await Promise.all([
+  const [saved, drafts, formats, outreach, busy] = await Promise.all([
     supabase
       .from("saved_professors")
       .select("id:professor_id, name, department, q")
@@ -69,6 +70,7 @@ export async function openAccount(id: string, reload = false) {
     supabase
       .from("outreach")
       .select("id:professor_id, name, department, q, status, sent_on, remind_on"),
+    supabase.rpc("busy_professors"),
   ]);
   if (user !== id) return;
   // Without the newer tables the rest still works, and only what they hold can't be saved.
@@ -81,6 +83,7 @@ export async function openAccount(id: string, reload = false) {
     saved: saved.data,
     formats: (formats.data ?? []).map((row) => row.format),
     outreach: outreach.data ?? [],
+    busy: busy.data ?? [], // only changes the order, so a failure stays silent
     drafts: new Map(
       drafts.data.map((row) => [
         draftKey(row.professor_id, row.q),

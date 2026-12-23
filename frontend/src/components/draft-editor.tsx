@@ -2,7 +2,7 @@
 
 import { CopyIcon, InfoIcon, ShuffleIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,6 +35,7 @@ import {
   type Text,
   readBrowserDraft,
 } from "@/lib/browser-storage";
+import { hasPersonalLine } from "@/lib/better-emails";
 import { saveDraft } from "@/lib/drafts";
 import { useOutreach } from "@/lib/outreach";
 import { useSaved } from "@/lib/saved";
@@ -117,6 +118,7 @@ function Editor({
   /** The format that waits for a yes, because it would replace the student's edits. */
   const [waiting, setWaiting] = useState<Format | null>(null);
   const [status, setStatus] = useState("");
+  const [copied, setCopied] = useState(false); // the email, at least once
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const edited = !same(text, original);
@@ -183,10 +185,21 @@ function Editor({
     try {
       await navigator.clipboard.writeText(value);
       setStatus(`${what} copied`);
+      if (what === "Email") setCopied(true);
     } catch {
       setStatus("Your browser blocked copying. Select the text and copy it.");
     }
   }
+
+  // Shown once they copy the email, and gone as soon as they have done it.
+  const todo = copied
+    ? [
+        blanks.length > 0 &&
+          `fill in the ${blanks.length === 1 ? "blank" : `${blanks.length} blanks`}`,
+        !hasPersonalLine(original.body, text.body) &&
+          "add a sentence only you could write, such as a class or project that led you here",
+      ].filter((part) => part !== false)
+    : [];
 
   const copyButton = (what: string, value: string) => (
     <Button
@@ -378,6 +391,15 @@ function Editor({
           {status}
         </span>
       </div>
+      {todo.length > 0 && (
+        <Alert role="status" className="mt-4 p-5">
+          <AlertTitle>Before you send it</AlertTitle>
+          <AlertDescription>
+            {`${todo.join(", and ")}. `.replace(/^./, (first) => first.toUpperCase())}
+            Professors can tell a template from a personal email. Then copy it again.
+          </AlertDescription>
+        </Alert>
+      )}
     </section>
   );
 }

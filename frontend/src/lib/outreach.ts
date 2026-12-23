@@ -19,5 +19,7 @@ function setInBrowser(id: string, next: Outreach | null) {
 
 const useAccountOutreach = () => useAccount().outreach;
 export const useOutreach = hasAccounts ? useAccountOutreach : useBrowserOutreach;
+/** Professors that several students emailed this week. Unknown without accounts. */
+export const useBusy = () => useAccount().busy;
 /** Adds or changes what is known about one professor. Null removes it. */
 export const setOutreach = hasAccounts ? setOutreachInAccount : setInBrowser;

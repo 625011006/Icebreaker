@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { hasPersonalLine, splitTop } from "./better-emails.ts";
 import { draftKey, parseDraft, parseFormats, parseSaved, splitDraftKey } from "./browser-storage.ts";
 import { link, readLink } from "./links.ts";
 import { type Outreach, inOrder, isDue, parseOutreach, shortDay, today, weekAfter } from "./outreach-steps.ts";
@@ -92,4 +93,28 @@ test("days are the student's own, and those to follow up on come first", () => {
 test("broken outreach in the browser is ignored", () => {
   assert.deepEqual(parseOutreach("{oops"), []);
   assert.deepEqual(parseOutreach(JSON.stringify([null, sent, { ...sent, status: "x" }, { ...sent, sent_on: 5 }])), [sent]);
+});
+
+test("busy professors give up the top, but stay in the list", () => {
+  const rows = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const ids = (list: { id: string }[]) => list.map((row) => row.id).join("");
+  const split = (busy: string[], size: number) => {
+    const { top, rest, moved } = splitTop(rows, busy, size);
+    return [ids(top), ids(rest), moved];
+  };
+  assert.deepEqual(split([], 2), ["ab", "cd", 0]);
+  assert.deepEqual(split(["a"], 2), ["bc", "ad", 1]);
+  assert.deepEqual(split(["d"], 2), ["ab", "cd", 0]);
+  assert.deepEqual(split(["a", "b", "c"], 2), ["da", "bc", 1]);
+});
+
+test("filling in the blanks isn't a personal line, but a sentence is", () => {
+  const original = "I'm [your name], a [year] [major] major. Thanks, [your name]";
+  const filled = "I'm Ana Maria Lopez, a third-year Biological Sciences major. Thanks, Ana Maria Lopez";
+  assert.equal(hasPersonalLine(original, original), false);
+  assert.equal(hasPersonalLine(original, filled), false);
+  assert.equal(
+    hasPersonalLine(original, `${filled} I got curious about glaciers after a field trip to Alaska.`),
+    true,
+  );
 });

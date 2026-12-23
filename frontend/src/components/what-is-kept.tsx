@@ -11,7 +11,8 @@ export function WhatIsKept() {
         <li>how many searches you make and drafts you open each day</li>
       </ul>
       <p>
-        The person who runs IceBreaker can see all of this. Other students can’t.
+        The person who runs IceBreaker can see all of this. Other students can’t,
+        except that they see when several students emailed the same professor in a week.
         Your other searches aren’t recorded, and IceBreaker can’t read or send
         your email. You can delete your account at any time.
       </p>

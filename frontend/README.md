@@ -24,6 +24,7 @@ which uses `backend/match` and `backend/draft`. The browser never calls Python.
 - `src/components/draft-editor.tsx` - the editor
 - `src/components/formats-list.tsx` and `src/lib/starred-formats.ts` - the email formats, which take the place of the professor list, and the starred ones
 - `src/components/outreach-tracker.tsx` and `src/lib/outreach.ts` - emails marked as sent, and the reminder to follow up
+- `src/lib/better-emails.ts` - moves professors with many emails this week out of the top 5, and checks for a personal line
 - `src/lib/api.ts` - the calls to Python and the shape of the answers
 
 ## Buttons, menus and other building blocks

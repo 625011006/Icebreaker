@@ -8,7 +8,7 @@ import type { ProfessorDetail } from "@/lib/api";
 import { draftKey } from "@/lib/browser-storage";
 import { type View, link } from "@/lib/links";
 import { DraftEditor, type Picked } from "./draft-editor";
-import { OutreachTracker } from "./outreach-tracker";
+import { BusyNote, OutreachTracker } from "./outreach-tracker";
 import { PaperLine } from "./paper-line";
 import { StarButton } from "./star-button";
 
@@ -57,6 +57,8 @@ export function ProfessorPanel({
           </>
         )}
       </p>
+
+      <BusyNote professorId={id} />
 
       {about && (
         <section className="mt-8">

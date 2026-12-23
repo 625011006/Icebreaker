@@ -161,6 +161,22 @@ class Accounts(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError, "check constraint"):
             self.as_student(ANA, "update public.outreach set status = 'other'")
 
+    def test_a_professor_is_busy_after_five_emails_in_a_week(self):
+        busy = "select public.busy_professors()"
+        def email(first: int, last: int, days_ago: int):
+            self.sql(f"""with students as (
+                  insert into auth.users (id) select gen_random_uuid()
+                  from generate_series({first}, {last}) returning id)
+                insert into public.outreach (user_id, professor_id, name, status, sent_on)
+                select id, 'busy', 'Busy', 'sent', current_date - {days_ago} from students""")
+        email(1, 4, 2)
+        email(5, 9, 20)
+        self.assertEqual(self.as_student(BEN, busy), "")
+        email(10, 10, 0)
+        self.assertEqual(self.as_student(BEN, busy), "busy")
+        with self.assertRaisesRegex(PermissionError, "permission denied"):
+            self.as_student(None, busy)
+
     def test_the_outreach_reports_add_up_and_are_hidden_from_students(self):
         totals = "select * from private.outreach_totals"
         self.as_student(BEN, f"""insert into public.outreach
