@@ -28,7 +28,9 @@ email or the code. IceBreaker never needs the Supabase secret key.
    what. Go ahead. It should end with "Success. No rows returned".
 
 4. Do the same with [the starred formats file](../supabase/migrations/20261223010000_starred_formats.sql).
-   If you set the site up before that file existed, run just this one now.
+   Then do the same with [the outreach file](../supabase/migrations/20261223030000_outreach.sql),
+   which keeps track of the emails students send. If you set the site up before one of
+   these files existed, run just the ones you haven't run yet.
 
 Run each file once only. A second run says "already exists" and changes nothing.
 
@@ -92,7 +94,12 @@ In Supabase, open **SQL Editor** and run one of these:
 ```sql
 select * from private.users;         -- each student: sign-up, last visit, searches, drafts
 select * from private.usage_by_day;  -- totals for each day
+select * from private.outreach_totals;   -- emails sent, replies and meetings so far
+select * from private.outreach_by_week;  -- the same for each week
 ```
+
+Students mark their own emails as sent and answered, so those numbers leave out anyone
+who doesn't. Replies take time, so the newest weeks look low at first.
 
 A search is counted once per visit, and reloading the page counts it again. What
 students search for isn't recorded, except the topic of a saved professor or draft.
@@ -110,5 +117,6 @@ The sign-in page tells students what is kept. If you start keeping something els
   without use. Open the project in the dashboard and press **Restore**.
 - **"Your saved work didn't load"**: step 2 hasn't been run in this project.
 - **"Starred formats aren't turned on yet"**: the second file in step 2 hasn't been run.
+- **"Keeping track of emails isn't turned on yet"**: the third file in step 2 hasn't been run.
 - **You want the site without sign-in again**: empty both values in `.env.local` and
   restart.

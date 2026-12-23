@@ -91,11 +91,13 @@ class Accounts(unittest.TestCase):
               values ('{ANA}', 'ada-lovelace', 'Hi', 'Hello');
             insert into public.starred_formats (user_id, format)
               values ('{ANA}', 'two sentences');
+            insert into public.outreach (user_id, professor_id, name, status, sent_on, remind_on)
+              values ('{ANA}', 'ada-lovelace', 'Ada Lovelace', 'sent', '2026-12-23', '2026-12-30');
             select public.count_usage('search');
             select public.count_usage('search');
             select public.count_usage('draft');""")
 
-    TABLES = ("saved_professors", "drafts", "daily_usage", "starred_formats")
+    TABLES = ("saved_professors", "drafts", "daily_usage", "starred_formats", "outreach")
 
     def test_students_see_their_own_rows_and_nobody_elses(self):
         for table in self.TABLES:
@@ -124,6 +126,12 @@ class Accounts(unittest.TestCase):
         self.as_student(BEN, "delete from public.starred_formats")
         self.assertEqual(self.sql("select count(*) from public.starred_formats"), "1")
         with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.as_student(BEN, f"""insert into public.outreach (user_id, professor_id,
+                name, status, sent_on) values ('{ANA}', 'x', 'X', 'sent', '2026-12-23')""")
+        self.as_student(BEN, "update public.outreach set status = 'replied'")
+        self.as_student(BEN, "delete from public.outreach")
+        self.assertEqual(self.sql("select status from public.outreach"), "sent")
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
             self.as_student(ANA, f"update public.drafts set user_id = '{BEN}'")
         self.as_student(BEN, "update public.drafts set body = 'changed'")
         self.as_student(BEN, "delete from public.drafts; delete from public.saved_professors")
@@ -145,7 +153,44 @@ class Accounts(unittest.TestCase):
         self.assertEqual(self.sql("select count(*) from public.saved_professors"), "0")
         self.assertEqual(self.sql("select count(*) from public.drafts"), "0")
         self.assertEqual(self.sql("select count(*) from public.starred_formats"), "0")
+        self.assertEqual(self.sql("select count(*) from public.outreach"), "0")
         self.assertEqual(self.sql("select user_id from public.daily_usage"), BEN)
+
+    def test_only_known_outcomes_are_kept(self):
+        self.as_student(ANA, "update public.outreach set status = 'meeting', remind_on = null")
+        with self.assertRaisesRegex(PermissionError, "check constraint"):
+            self.as_student(ANA, "update public.outreach set status = 'other'")
+
+    def test_a_professor_is_busy_after_five_emails_in_a_week(self):
+        busy = "select public.busy_professors()"
+        def email(first: int, last: int, days_ago: int):
+            self.sql(f"""with students as (
+                  insert into auth.users (id) select gen_random_uuid()
+                  from generate_series({first}, {last}) returning id)
+                insert into public.outreach (user_id, professor_id, name, status, sent_on)
+                select id, 'busy', 'Busy', 'sent', current_date - {days_ago} from students""")
+        email(1, 4, 2)
+        email(5, 9, 20)
+        self.assertEqual(self.as_student(BEN, busy), "")
+        email(10, 10, 0)
+        self.assertEqual(self.as_student(BEN, busy), "busy")
+        with self.assertRaisesRegex(PermissionError, "permission denied"):
+            self.as_student(None, busy)
+
+    def test_the_outreach_reports_add_up_and_are_hidden_from_students(self):
+        totals = "select * from private.outreach_totals"
+        self.as_student(BEN, f"""insert into public.outreach
+            (user_id, professor_id, name, status, sent_on) values
+            ('{BEN}', 'ada-lovelace', 'Ada Lovelace', 'replied', '2026-12-21'),
+            ('{BEN}', 'alan-turing', 'Alan Turing', 'meeting', '2026-12-20')""")
+        self.assertEqual(self.sql(totals), "2|3|2|1|67")
+        self.assertEqual(self.sql("select * from private.outreach_by_week"),
+                         "2026-12-21|2|2|1|0|50\n2026-12-14|1|1|1|1|100")
+        self.sql("delete from public.outreach")
+        self.assertEqual(self.sql(totals), "0|0|0|0|")
+        for view in ("outreach_totals", "outreach_by_week"):
+            with self.assertRaisesRegex(PermissionError, "permission denied"):
+                self.as_student(ANA, f"select * from private.{view}")
 
     def test_the_owner_reports_add_up_and_are_hidden_from_students(self):
         self.assertEqual(

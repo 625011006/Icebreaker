@@ -2,7 +2,7 @@
 
 import { CopyIcon, InfoIcon, ShuffleIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +35,9 @@ import {
   type Text,
   readBrowserDraft,
 } from "@/lib/browser-storage";
+import { hasPersonalLine } from "@/lib/better-emails";
 import { saveDraft } from "@/lib/drafts";
+import { useOutreach } from "@/lib/outreach";
 import { useSaved } from "@/lib/saved";
 import { formatTitle, useStarredFormats } from "@/lib/starred-formats";
 import { hasAccounts } from "@/lib/supabase/keys";
@@ -116,20 +118,22 @@ function Editor({
   /** The format that waits for a yes, because it would replace the student's edits. */
   const [waiting, setWaiting] = useState<Format | null>(null);
   const [status, setStatus] = useState("");
+  const [copied, setCopied] = useState(false); // the email, at least once
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const edited = !same(text, original);
   // Unknown when the draft was saved before its format or the paper's data changed.
   const current = formats.find((f) => same(f, original));
 
-  // A saved professor keeps the same email, even if the student hasn't edited it.
+  // A professor who is saved or was emailed keeps the same email, even without edits.
   const starred = useSaved().some((s) => s.id === professorId);
+  const emailed = useOutreach().some((o) => o.id === professorId);
   useEffect(() => {
     // Before `ready`, the stored draft hasn't been read and must not be replaced.
     if (!ready) return;
-    if (starred || edited) saveDraft(storageKey, { ...text, original });
+    if (starred || emailed || edited) saveDraft(storageKey, { ...text, original });
     else saveDraft(storageKey, null);
-  }, [ready, starred, edited, storageKey, text, original]);
+  }, [ready, starred, emailed, edited, storageKey, text, original]);
 
   // Where each blank left in the email starts and ends. "[your name]" is there twice.
   const blanks = [...text.body.matchAll(BLANK)].map(
@@ -181,10 +185,21 @@ function Editor({
     try {
       await navigator.clipboard.writeText(value);
       setStatus(`${what} copied`);
+      if (what === "Email") setCopied(true);
     } catch {
       setStatus("Your browser blocked copying. Select the text and copy it.");
     }
   }
+
+  // Shown once they copy the email, and gone as soon as they have done it.
+  const todo = copied
+    ? [
+        blanks.length > 0 &&
+          `fill in the ${blanks.length === 1 ? "blank" : `${blanks.length} blanks`}`,
+        !hasPersonalLine(original.body, text.body) &&
+          "add a sentence only you could write, such as a class or project that led you here",
+      ].filter((part) => part !== false)
+    : [];
 
   const copyButton = (what: string, value: string) => (
     <Button
@@ -376,6 +391,15 @@ function Editor({
           {status}
         </span>
       </div>
+      {todo.length > 0 && (
+        <Alert role="status" className="mt-4 p-5">
+          <AlertTitle>Before you send it</AlertTitle>
+          <AlertDescription>
+            {`${todo.join(", and ")}. `.replace(/^./, (first) => first.toUpperCase())}
+            Professors can tell a template from a personal email. Then copy it again.
+          </AlertDescription>
+        </Alert>
+      )}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import type { ProfessorDetail } from "@/lib/api";
 import { draftKey } from "@/lib/browser-storage";
 import { type View, link } from "@/lib/links";
 import { DraftEditor, type Picked } from "./draft-editor";
+import { BusyNote, OutreachTracker } from "./outreach-tracker";
 import { PaperLine } from "./paper-line";
 import { StarButton } from "./star-button";
 
@@ -24,6 +25,7 @@ export function ProfessorPanel({
   const { id, name, department, draft, papers, summary } = professor;
   const interest = view.q;
   const about = draft.paper;
+  const toKeep = { id, name, department, q: interest };
 
   return (
     <article>
@@ -31,7 +33,7 @@ export function ProfessorPanel({
         <h1 className="font-display text-3xl font-bold tracking-tight">
           {name}
         </h1>
-        <StarButton withLabel professor={{ id, name, department, q: interest }} />
+        <StarButton withLabel professor={toKeep} />
       </div>
       <p className="mt-2 text-muted-foreground">
         {[
@@ -56,6 +58,8 @@ export function ProfessorPanel({
         )}
       </p>
 
+      <BusyNote professorId={id} />
+
       {about && (
         <section className="mt-8">
           <h2 className="text-sm font-semibold">The paper in this draft</h2>
@@ -74,6 +78,7 @@ export function ProfessorPanel({
           formatsLink={link({ ...view, formats: true })}
           picked={picked}
         />
+        <OutreachTracker professor={toKeep} />
       </div>
 
       <Accordion type="multiple" className="mt-10 border-y">

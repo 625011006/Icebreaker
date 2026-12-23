@@ -20,7 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { School, SearchResult } from "@/lib/api";
 import { ask, useAnswer } from "@/lib/ask";
+import { splitTop } from "@/lib/better-emails";
 import { type View, link } from "@/lib/links";
+import { useBusy, useOutreach } from "@/lib/outreach";
+import { STATUSES, inOrder, isDue, shortDay } from "@/lib/outreach-steps";
 import { useSaved } from "@/lib/saved";
 import { hasAccounts } from "@/lib/supabase/keys";
 import { StarButton } from "./star-button";
@@ -168,6 +171,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 
 function Results({ view, search }: { view: View; search: Search }) {
   const { found, status } = search;
+  const busy = useBusy();
   if (!found)
     return (
       <p role="status" className="px-5 py-6 text-muted-foreground">
@@ -178,11 +182,15 @@ function Results({ view, search }: { view: View; search: Search }) {
     id,
     name,
     department,
-    note:
+    note: [
       matched_terms &&
-      (papers?.length
-        ? `Mentions ${matched_terms.join(", ")}`
-        : "Only the name or department matches"),
+        (papers?.length
+          ? `Mentions ${matched_terms.join(", ")}`
+          : "Only the name or department matches"),
+      busy.includes(id) && "Several students emailed them this week",
+    ]
+      .filter(Boolean)
+      .join(". "),
   }));
   const showMore = found.listed > rows.length && (
     <div className="px-5 py-4">
@@ -210,6 +218,7 @@ function Results({ view, search }: { view: View; search: Search }) {
       </>
     );
   const rest = found.matching - TOP;
+  const { top, rest: lower, moved } = splitTop(rows, busy, TOP);
   return (
     <>
       <Heading>
@@ -217,7 +226,13 @@ function Results({ view, search }: { view: View; search: Search }) {
           ? `Top ${TOP} matches`
           : `${found.matching} ${found.matching === 1 ? "match" : "matches"}`}
       </Heading>
-      <Rows rows={rows.slice(0, TOP)} view={view} />
+      <Rows rows={top} view={view} />
+      {moved > 0 && (
+        <p className="border-b px-5 py-3 text-sm text-muted-foreground">
+          {moved === 1 ? "1 closer match is" : `${moved} closer matches are`} listed lower,
+          because several students emailed them this week.
+        </p>
+      )}
       {rest > 0 && (
         <Accordion type="multiple">
           <AccordionItem value="rest">
@@ -225,7 +240,7 @@ function Results({ view, search }: { view: View; search: Search }) {
               {rest} lower-ranked {rest === 1 ? "match" : "matches"}
             </AccordionTrigger>
             <AccordionContent className="border-t pb-0">
-              <Rows rows={rows.slice(TOP)} view={view} />
+              <Rows rows={lower} view={view} />
               {showMore}
             </AccordionContent>
           </AccordionItem>
@@ -271,23 +286,61 @@ function Saved({ view }: { view: View }) {
   );
 }
 
+function Emailed({ view }: { view: View }) {
+  const outreach = useOutreach();
+  if (outreach.length === 0)
+    return (
+      <p className="px-5 py-6 text-muted-foreground">
+        No emails yet. After you send one, open the professor and press “Mark as sent”
+        under the draft to keep track of it here.
+      </p>
+    );
+  const count = (...statuses: string[]) =>
+    outreach.filter((o) => statuses.includes(o.status)).length;
+  return (
+    <>
+      <Heading>Emails you sent</Heading>
+      <p className="border-b px-5 py-3 text-sm text-muted-foreground">
+        {outreach.length} sent, {count("replied", "meeting")} replied, {count("meeting")} with
+        a meeting
+      </p>
+      <Rows
+        view={view}
+        rows={inOrder(outreach).map((o) => ({
+          ...o,
+          note: `${isDue(o) ? "Time to follow up" : STATUSES[o.status]}. Sent ${shortDay(o.sent_on)}.`,
+        }))}
+      />
+      <p className="px-5 py-4 text-sm text-muted-foreground">
+        {hasAccounts
+          ? "Saved in your account."
+          : "Saved in this browser, on this computer."}
+      </p>
+    </>
+  );
+}
+
 export function ProfessorList({ view, search }: { view: View; search: Search }) {
   const count = useSaved().length;
+  const emailed = useOutreach().length;
   return (
     <Tabs
-      value={view.saved ? "saved" : "results"}
+      value={view.list || "results"}
       onValueChange={(tab) =>
-        go({ ...view, saved: tab === "saved" })
+        go({ ...view, list: tab === "saved" || tab === "emailed" ? tab : "" })
       }
       className="gap-0"
     >
       <div className="sticky top-0 z-10 bg-background px-5 pt-4 pb-1">
         <TabsList aria-label="Professor lists" className="w-full">
           <TabsTrigger value="results">
-            {view.q ? "Results" : "All professors"}
+            {view.q ? "Results" : "Everyone"}
           </TabsTrigger>
           <TabsTrigger value="saved">
             {count > 0 ? `Saved (${count})` : "Saved"}
+          </TabsTrigger>
+          <TabsTrigger value="emailed">
+            {emailed > 0 ? `Emailed (${emailed})` : "Emailed"}
           </TabsTrigger>
         </TabsList>
       </div>
@@ -297,6 +350,9 @@ export function ProfessorList({ view, search }: { view: View; search: Search }) 
       </TabsContent>
       <TabsContent value="saved">
         <Saved view={view} />
+      </TabsContent>
+      <TabsContent value="emailed">
+        <Emailed view={view} />
       </TabsContent>
     </Tabs>
   );
