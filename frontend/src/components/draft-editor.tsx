@@ -15,11 +15,21 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { FormatStar } from "@/components/format-star";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccount } from "@/lib/account";
-import type { Draft } from "@/lib/api";
+import type { Draft, Format } from "@/lib/api";
 import {
   type SavedDraft,
   type Text,
@@ -27,6 +37,7 @@ import {
 } from "@/lib/browser-storage";
 import { saveDraft } from "@/lib/drafts";
 import { useSaved } from "@/lib/saved";
+import { formatTitle, useStarredFormats } from "@/lib/starred-formats";
 import { hasAccounts } from "@/lib/supabase/keys";
 
 /** The blanks a draft leaves, such as "[your name]". They are listed by their first word
@@ -35,9 +46,20 @@ const BLANK = /\[(?:your|year|major|relevant|skills|Add)\b[^\]]*\]/g;
 
 const same = (a: Text, b: Text) => a.subject === b.subject && a.body === b.body;
 
+const asDraft = ({ subject, body }: Format) => {
+  const text = { subject, body };
+  return { text, original: text };
+};
+
 const noChanges = () => () => {};
 
-type Props = { professorId: string; storageKey: string; draft: Draft };
+type Props = {
+  professorId: string;
+  storageKey: string;
+  draft: Draft;
+  /** The address of the page with every email format. */
+  formatsLink: string;
+};
 
 export function DraftEditor(props: Props) {
   // The server can't see saved edits, so the editor starts over once they are known.
@@ -60,6 +82,7 @@ function Editor({
   professorId,
   storageKey,
   draft,
+  formatsLink,
   ready,
   stored,
 }: Props & {
@@ -67,24 +90,32 @@ function Editor({
   ready: boolean;
   stored: SavedDraft | null;
 }) {
-  // The server picks new random formats each time it is asked, even while this
-  // professor stays open. So the ones from the first time are kept.
-  const [formats] = useState<Text[]>(() => [
-    { subject: draft.subject, body: draft.body },
-    ...draft.others,
-  ]);
+  const starredFormats = useStarredFormats();
+  // The server shuffles the formats each time it is asked, even while this professor
+  // stays open. So the order from the first time is kept, with the starred ones first.
+  const [formats] = useState<Format[]>(() => {
+    const isStarred = (f: Format) => starredFormats.includes(f.name);
+    return [
+      ...draft.formats.filter(isStarred),
+      ...draft.formats.filter((f) => !isStarred(f)),
+    ];
+  });
   const [{ text, original }, setDraft] = useState(() =>
     stored
       ? {
           text: { subject: stored.subject, body: stored.body },
           original: stored.original ?? formats[0],
         }
-      : { text: formats[0], original: formats[0] },
+      : asDraft(formats[0]),
   );
+  /** The format that waits for a yes, because it would replace the student's edits. */
+  const [waiting, setWaiting] = useState<Format | null>(null);
   const [status, setStatus] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const edited = !same(text, original);
+  // Unknown when the draft was saved before its format or the paper's data changed.
+  const current = formats.find((f) => same(f, original));
 
   // A saved professor keeps the same email, even if the student hasn't edited it.
   const starred = useSaved().some((s) => s.id === professorId);
@@ -110,11 +141,17 @@ function Editor({
     setStatus("");
   }
 
-  function tryAnother() {
-    const next =
-      formats[(formats.findIndex((f) => same(f, original)) + 1) % formats.length];
-    setDraft({ text: next, original: next });
+  const another = () =>
+    formats[(formats.findIndex((f) => same(f, original)) + 1) % formats.length];
+
+  function apply(format: Format) {
+    setDraft(asDraft(format));
     setStatus("New format");
+  }
+
+  function switchTo(format: Format) {
+    if (edited) setWaiting(format);
+    else apply(format);
   }
 
   function goToBlank() {
@@ -149,6 +186,16 @@ function Editor({
     </Button>
   );
 
+  const items = (list: Format[]) =>
+    list.map(({ name }) => (
+      <SelectItem key={name} value={name}>
+        {formatTitle(name)}
+      </SelectItem>
+    ));
+  const byName = [...formats].sort((a, b) => a.name.localeCompare(b.name));
+  const starredItems = byName.filter((f) => starredFormats.includes(f.name));
+  const otherItems = byName.filter((f) => !starredFormats.includes(f.name));
+
   return (
     <section aria-labelledby="draft-heading" className="min-w-0">
       <h2 id="draft-heading" className="font-display text-2xl font-bold">
@@ -167,6 +214,49 @@ function Editor({
           </AlertDescription>
         </Alert>
       )}
+
+      <div className="mt-6">
+        <Label htmlFor="format" className="mb-2">
+          Format
+        </Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={current?.name ?? ""}
+            disabled={!ready}
+            onValueChange={(name) => {
+              const picked = formats.find((f) => f.name === name);
+              if (picked) switchTo(picked);
+            }}
+          >
+            <SelectTrigger id="format" className="min-w-0 flex-1 sm:max-w-72">
+              <SelectValue placeholder="Pick a format" />
+            </SelectTrigger>
+            <SelectContent>
+              {starredItems.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>Your starred formats</SelectLabel>
+                  {items(starredItems)}
+                </SelectGroup>
+              )}
+              <SelectGroup>
+                <SelectLabel>
+                  {starredItems.length > 0 ? "Other formats" : "All formats"}
+                </SelectLabel>
+                {items(otherItems)}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          {current && <FormatStar withLabel name={current.name} />}
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {starredItems.length > 0
+            ? "New drafts start in one of your starred formats."
+            : "Star a format you like, and new drafts will start in it."}{" "}
+          <a href={formatsLink} className="text-primary underline underline-offset-4">
+            See all formats
+          </a>
+        </p>
+      </div>
 
       <div className="mt-6 space-y-5">
         <div>
@@ -217,36 +307,10 @@ function Editor({
             Go to next blank ({blanks.length} left)
           </Button>
         )}
-        {edited ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button type="button" variant="outline">
-                <ShuffleIcon />
-                Try another format
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Replace your edits?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  A new format replaces the whole email. You can’t get your edits
-                  back afterwards.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep my edits</AlertDialogCancel>
-                <AlertDialogAction onClick={tryAnother}>
-                  Try another format
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        ) : (
-          <Button type="button" variant="outline" onClick={tryAnother}>
-            <ShuffleIcon />
-            Try another format
-          </Button>
-        )}
+        <Button type="button" variant="outline" onClick={() => switchTo(another())}>
+          <ShuffleIcon />
+          Try another format
+        </Button>
         {edited && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -275,6 +339,26 @@ function Editor({
             </AlertDialogContent>
           </AlertDialog>
         )}
+        <AlertDialog
+          open={waiting !== null}
+          onOpenChange={(open) => !open && setWaiting(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Replace your edits?</AlertDialogTitle>
+              <AlertDialogDescription>
+                A new format replaces the whole email. You can’t get your edits back
+                afterwards.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep my edits</AlertDialogCancel>
+              <AlertDialogAction onClick={() => waiting && apply(waiting)}>
+                Use the new format
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <span role="status" className="px-2 text-muted-foreground">
           {status}
         </span>

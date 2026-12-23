@@ -1,5 +1,6 @@
 "use client";
 
+import { StarIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import type { ProfessorDetail } from "@/lib/api";
@@ -9,25 +10,13 @@ import type { Student } from "@/lib/supabase/server";
 import { useHash } from "@/lib/view";
 import { AccountMenu } from "./account-menu";
 import { AccountSync } from "./account-sync";
+import { FormatsPage } from "./formats-page";
 import { Notice } from "./notice";
 import { ProfessorList, useSearch } from "./professor-list";
 import { ProfessorPanel } from "./professor-panel";
 import { SearchForm } from "./search-form";
+import { SearchIsDown } from "./search-is-down";
 import { SignIn } from "./sign-in";
-
-export function SearchIsDown({ retry }: { retry: () => void }) {
-  return (
-    <Notice title="Search isn’t working right now">
-      <p>
-        This is a problem on our side, not yours. Try again in a few minutes. Anything
-        you saved is safe.
-      </p>
-      <Button size="sm" className="mt-3" onClick={retry}>
-        Try again
-      </Button>
-    </Notice>
-  );
-}
 
 /** The whole site for a student who is signed in, or for anyone without accounts. */
 export function Home({ student }: { student: Student | "off" }) {
@@ -38,7 +27,7 @@ export function Home({ student }: { student: Student | "off" }) {
 }
 
 function Page({ student, view }: { student: Student | "off"; view: View }) {
-  const { q, school, department, p } = view;
+  const { q, school, department, p, formats } = view;
   const search = useSearch(view);
   const question = p ? { id: p, interest: q } : null;
   const opened = useAnswer<typeof question, ProfessorDetail>("professor", question);
@@ -46,8 +35,12 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
   const found = search.found;
 
   useEffect(() => {
-    document.title = professor ? `Email to ${professor.name} | IceBreaker` : "IceBreaker";
-  }, [professor]);
+    document.title = formats
+      ? "Email formats | IceBreaker"
+      : professor
+        ? `Email to ${professor.name} | IceBreaker`
+        : "IceBreaker";
+  }, [professor, formats]);
 
   if (search.status === "signed out" || opened?.status === "signed out")
     return <SignIn failed={false} />;
@@ -59,12 +52,23 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
           <a href="#" className="font-display text-xl font-bold">
             IceBreaker
           </a>
-          {student !== "off" && <AccountMenu email={student.email} />}
+          <div className="flex items-center gap-1">
+            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+              <a
+                href={link({ ...view, formats: true })}
+                aria-current={formats ? "page" : undefined}
+              >
+                <StarIcon className="max-sm:hidden" />
+                Email formats
+              </a>
+            </Button>
+            {student !== "off" && <AccountMenu email={student.email} />}
+          </div>
         </header>
         {student !== "off" && (
           <AccountSync studentId={student.id} q={q} p={professor ? p : ""} />
         )}
-        <div className={p ? "" : "pt-6 lg:pt-24"}>
+        <div className={p || formats ? "" : "pt-6 lg:pt-24"}>
           <SearchForm view={view} />
         </div>
         <div className="mt-10 space-y-8">
@@ -73,15 +77,19 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
               For now, a search can only match names and departments.
             </Notice>
           )}
-          {p && (
+          {(p || formats) && (
             <a
-              href={link({ ...view, p: "" })}
-              className="block font-semibold text-primary hover:underline lg:hidden"
+              href={link(formats ? { ...view, formats: false } : { ...view, p: "" })}
+              className={`block font-semibold text-primary hover:underline ${
+                formats && p ? "" : "lg:hidden"
+              }`}
             >
-              Back to the list
+              {formats && p ? "Back to the draft" : "Back to the list"}
             </a>
           )}
-          {opened?.status === "failed" || (!p && search.status === "failed") ? (
+          {formats ? (
+            <FormatsPage />
+          ) : opened?.status === "failed" || (!p && search.status === "failed") ? (
             <SearchIsDown
               retry={() => {
                 if (search.status === "failed") search.retry();
@@ -89,7 +97,7 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
               }}
             />
           ) : professor ? (
-            <ProfessorPanel key={`${p}|${q}`} professor={professor} interest={q} />
+            <ProfessorPanel key={`${p}|${q}`} professor={professor} view={view} />
           ) : opened?.status === "loading" ? (
             <p role="status" className="text-lg text-muted-foreground">
               Writing a draft…
@@ -112,12 +120,12 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
           )}
         </div>
       </main>
-      {/* On a phone the open professor takes the whole screen. */}
+      {/* On a phone the open professor or the formats take the whole screen. */}
       <aside
         key={view.saved ? "saved" : `${q}|${school}|${department}`}
         aria-label="Professors"
         className={`lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto lg:border-x ${
-          p ? "hidden" : ""
+          p || formats ? "hidden" : ""
         }`}
       >
         <ProfessorList view={view} search={search} />

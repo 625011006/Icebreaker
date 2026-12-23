@@ -56,7 +56,7 @@ export function AccountMenu({ email }: { email: string }) {
     <Dialog onOpenChange={() => setProblem("")}>
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" className="text-muted-foreground">
-          <UserIcon />
+          <UserIcon className="max-sm:hidden" />
           Account
         </Button>
       </DialogTrigger>
@@ -78,8 +78,8 @@ export function AccountMenu({ email }: { email: string }) {
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete your account?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This deletes your saved professors, your drafts and everything
-                  else IceBreaker keeps about you. It can’t be undone.
+                  This deletes your saved professors, your drafts, your starred
+                  formats and everything else IceBreaker keeps about you. It can’t be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

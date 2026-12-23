@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { draftKey, parseDraft, parseSaved, splitDraftKey } from "./browser-storage.ts";
+import { draftKey, parseDraft, parseFormats, parseSaved, splitDraftKey } from "./browser-storage.ts";
 import { link, readLink } from "./links.ts";
 import { settingsProblem } from "./supabase/keys.ts";
 
@@ -31,7 +31,7 @@ test("a wrong key or a dashboard address is refused", () => {
 });
 
 test("a link keeps everything behind the #, where servers can't see it", () => {
-  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", saved: true };
+  const view = { q: "ice & snow #1", school: "A", department: "", p: "ada", saved: true, formats: true };
   assert.match(link(view), /^#/);
   assert.deepEqual(readLink(link(view)), view);
   assert.equal(link({}), "#");
@@ -48,6 +48,8 @@ test("a topic with a | in it survives the draft's key", () => {
 test("broken browser storage is ignored", () => {
   assert.deepEqual(parseSaved("{oops"), []);
   assert.deepEqual(parseSaved('[1, null, {"id":"a","name":"A"}]'), [{ id: "a", name: "A" }]);
+  assert.deepEqual(parseFormats("{oops"), []);
+  assert.deepEqual(parseFormats('[1, null, "classic"]'), ["classic"]);
   assert.equal(parseDraft('{"subject":"Hi"}'), null);
   assert.deepEqual(parseDraft('{"subject":"Hi","body":"B","original":{"subject":1}}'), {
     subject: "Hi",

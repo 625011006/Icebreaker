@@ -7,6 +7,7 @@ import urllib.request
 from pathlib import Path
 
 from backend.api.server import LiveSite, Site, highlight, make_server
+from backend.draft.formats import FORMATS
 
 
 def paper(title, abstract="", doi="https://doi.org/1"):
@@ -53,7 +54,7 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(paper["words"], ["melting"])
         self.assertEqual(paper["title"][0], {"text": "Melting", "hit": True})
         draft = site.professor("ada-one", "melt")["draft"]
-        self.assertIn("Melting Glaciers", draft["body"])
+        self.assertIn("Melting Glaciers", draft["formats"][0]["body"])
         self.assertEqual(draft["warning"], "")
 
     def test_marks_what_an_abbreviation_stands_for(self):
@@ -87,8 +88,17 @@ class SiteTest(unittest.TestCase):
 
     def test_professor_has_a_draft_about_the_paper(self):
         found = Site([ADA]).professor("ada-one", "glaciers")
-        self.assertIn("Melting Glaciers", found["draft"]["body"])
+        formats = found["draft"]["formats"]
+        self.assertEqual({f["name"] for f in formats}, {f.name for f in FORMATS})
+        for f in formats:
+            self.assertIn("Melting Glaciers", f["body"])
         self.assertEqual(found["draft"]["paper"]["abstract"], "Glaciers in Greenland.")
+
+    def test_the_first_format_varies(self):
+        site = Site([ADA])
+        firsts = {site.professor("ada-one", "glaciers")["draft"]["formats"][0]["name"]
+                  for _ in range(60)}
+        self.assertGreater(len(firsts), 10)
 
     def test_thin_summary_and_unsafe_link_are_left_out(self):
         site = Site([prof("Ada One", paper("Glaciers", doi="javascript:alert(1)"),
@@ -145,6 +155,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(found["name"], "Ada One")
         found = ask("/api/search", '{"interest": 5, "limit": "all"}')
         self.assertEqual(found["listed"], 1)
+        self.assertEqual(len(ask("/api/formats", "{}")["formats"]), len(FORMATS))
         for path, body in (("/api/professor", '{"id": "nobody"}'), ("/api/search", None),
                            ("/api/search", "[]"), ("/api/search", "{oops"), ("/", "{}")):
             with self.assertRaises(urllib.error.HTTPError, msg=(path, body)) as error:

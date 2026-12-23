@@ -89,11 +89,13 @@ class Accounts(unittest.TestCase):
               values ('{ANA}', 'ada-lovelace', 'Ada Lovelace');
             insert into public.drafts (user_id, professor_id, subject, body)
               values ('{ANA}', 'ada-lovelace', 'Hi', 'Hello');
+            insert into public.starred_formats (user_id, format)
+              values ('{ANA}', 'two sentences');
             select public.count_usage('search');
             select public.count_usage('search');
             select public.count_usage('draft');""")
 
-    TABLES = ("saved_professors", "drafts", "daily_usage")
+    TABLES = ("saved_professors", "drafts", "daily_usage", "starred_formats")
 
     def test_students_see_their_own_rows_and_nobody_elses(self):
         for table in self.TABLES:
@@ -117,6 +119,11 @@ class Accounts(unittest.TestCase):
             self.as_student(BEN, f"""insert into public.saved_professors
                 (user_id, professor_id, name) values ('{ANA}', 'x', 'X')""")
         with self.assertRaisesRegex(PermissionError, "row-level security"):
+            self.as_student(BEN, f"""insert into public.starred_formats
+                (user_id, format) values ('{ANA}', 'classic')""")
+        self.as_student(BEN, "delete from public.starred_formats")
+        self.assertEqual(self.sql("select count(*) from public.starred_formats"), "1")
+        with self.assertRaisesRegex(PermissionError, "row-level security"):
             self.as_student(ANA, f"update public.drafts set user_id = '{BEN}'")
         self.as_student(BEN, "update public.drafts set body = 'changed'")
         self.as_student(BEN, "delete from public.drafts; delete from public.saved_professors")
@@ -137,6 +144,7 @@ class Accounts(unittest.TestCase):
         self.assertEqual(self.sql("select email from auth.users"), "ben@example.com")
         self.assertEqual(self.sql("select count(*) from public.saved_professors"), "0")
         self.assertEqual(self.sql("select count(*) from public.drafts"), "0")
+        self.assertEqual(self.sql("select count(*) from public.starred_formats"), "0")
         self.assertEqual(self.sql("select user_id from public.daily_usage"), BEN)
 
     def test_the_owner_reports_add_up_and_are_hidden_from_students(self):

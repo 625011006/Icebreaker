@@ -5,6 +5,7 @@
     POST /api/search      {"interest": "dark matter", "school": "", "department": "",
                            "limit": 50}
     POST /api/professor   {"id": "ada-one", "interest": "dark matter"}
+    POST /api/formats     {}
 
 What students type is sent in the body, because web hosts keep addresses in their logs.
 Only the website's own server calls this: on this computer it listens to nobody else,
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import threading
 from collections.abc import Callable, Iterable
@@ -25,7 +27,8 @@ from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer
 from wsgiref.simple_server import make_server as make_wsgi_server
 
-from backend.draft.email_draft import clean, random_drafts
+from backend.draft.email_draft import Draft, all_drafts, clean
+from backend.draft.examples import example_drafts
 from backend.match.build_index import open_index
 from backend.match.engine import DATA, Match, Matcher, Meanings, mentioned
 from backend.match.index import DiskIndex
@@ -37,9 +40,6 @@ HOST, PORT = "127.0.0.1", 8000
 MAX_INTEREST = 300
 MAX_BODY = 10_000  # bytes
 PAGE = 50  # professors in a list until the student asks for more
-# Formats sent with a professor: the one shown first, and those behind the website's
-# "Try another format" button.
-DRAFTS = 10
 
 
 def slug(name: str) -> str:
@@ -65,6 +65,11 @@ def highlight(text: str, asked: set[str]) -> list[dict]:
         else:
             parts.append({"text": piece, "hit": hit})
     return parts
+
+
+def in_formats(drafts: list[Draft]) -> list[dict]:
+    """The same email in each format."""
+    return [{"name": d.format, "subject": d.subject, "body": d.body} for d in drafts]
 
 
 class Site:
@@ -102,12 +107,19 @@ class Site:
         }
 
     def professor(self, key: str, interest: str = "") -> dict | None:
-        """One professor with drafts in random formats, or None if there is no such professor."""
+        """One professor with a draft in every format, or None if there is no such professor.
+
+        The formats come in a random order, so that students who starred none don't
+        all send the same email. The website puts the starred ones first. It gets all
+        of them because a student can switch to any, and they are about 15 KB zipped.
+        """
         prof = self.by_id.get(key)
         if prof is None:
             return None
         match = self.matcher.match_for(prof, interest)
-        draft, *others = random_drafts(match, interest, DRAFTS)
+        drafts = all_drafts(match, interest)
+        random.shuffle(drafts)
+        draft = drafts[0]  # only the wording differs, so any of them has the facts
         summary = prof.get("summary") or {}
         return {
             **self._person(prof),
@@ -117,9 +129,7 @@ class Site:
             "summary_paper": clean(summary.get("_source_paper")),
             "draft": {
                 "to": draft.to,
-                "subject": draft.subject,
-                "body": draft.body,
-                "others": [{"subject": d.subject, "body": d.body} for d in others],
+                "formats": in_formats(drafts),
                 "warning": draft.warning,
                 "paper": self._paper(draft.paper, match.meanings) | {
                     "abstract": clean(draft.paper.get("abstract"))} if draft.paper else None,
@@ -206,6 +216,8 @@ def make_app(data: Path = DATA) -> Callable:
                                limit if isinstance(limit, int) and limit > 0 else PAGE)
         if path == "/api/professor":
             return site.professor(text("id"), interest)
+        if path == "/api/formats":
+            return {"formats": in_formats(example_drafts())}
         return None
 
     def app(environ: dict, start_response: Callable) -> Iterable[bytes]:

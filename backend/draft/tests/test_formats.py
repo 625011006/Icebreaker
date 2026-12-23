@@ -9,7 +9,8 @@ from itertools import combinations
 
 from backend.match.engine import Matcher
 
-from ..email_draft import BLANK, draft_email, random_drafts
+from ..email_draft import BLANK, all_drafts, draft_email
+from ..examples import example_drafts
 from ..formats import FORMATS, SLOT
 
 FOUND = "Here, we find that warm oceans speed up the melting of glaciers in Greenland."
@@ -115,12 +116,19 @@ class FormatsTest(unittest.TestCase):
             for (a, x), (b, y) in combinations(groups.items(), 2):
                 self.assertLess(len(x & y) / len(x | y), 0.2, f"{a} / {b}")
 
-    def test_random_drafts_are_different_formats(self):
+    def test_all_drafts_name_their_formats(self):
         prof, interest = CASES["matched paper"]
         match = Matcher([prof]).rank(interest)[0]
-        self.assertEqual(len({d.body for d in random_drafts(match, interest, 10)}), 10)
-        firsts = {random_drafts(match, interest, 1)[0].body for _ in range(60)}
-        self.assertGreater(len(firsts), 10)
+        drafts = all_drafts(match, interest)
+        self.assertEqual([d.format for d in drafts], [f.name for f in FORMATS])
+        self.assertEqual(len({d.body for d in drafts}), len(FORMATS))
+
+    def test_examples_are_about_the_made_up_paper(self):
+        for d in example_drafts():
+            with self.subTest(d.format):
+                self.assertIn("Professor Example", d.body)
+                self.assertIn("How Coral Reefs Recover", d.body)
+                self.assertEqual(d.warning, "")
 
 
 if __name__ == "__main__":
