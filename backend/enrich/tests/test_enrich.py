@@ -208,6 +208,16 @@ class Resolve(unittest.TestCase):
             r = oe.resolve(self.PROF)
         self.assertEqual((r["confidence"], r["notable"]), ("medium", None))
 
+    def test_author_checked_by_hand_to_be_someone_else_is_not_used(self):
+        found = work()
+        found["authorships"][0]["author"]["display_name"] = "James Q. Smith"
+        wrong = mock.patch.object(
+            oe, "WRONG_PERSON", {(self.PROF["email"], "James Q. Smith")})
+        with wrong, mock.patch.object(oe, "openalex", side_effect=[[found], []]):
+            r = oe.resolve(self.PROF)
+        self.assertEqual((r["confidence"], r["papers"], r["openalex_id"]), ("low", [], None))
+        self.assertIn("checked by hand", r["match_reason"])
+
     def test_education_papers_count_only_for_teaching_faculty(self):
         teaching = {**self.PROF, "title": "Associate Professor of Teaching"}
         fields = Counter({oe.EDUCATION: 5})

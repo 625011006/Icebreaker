@@ -22,11 +22,11 @@ This file is the practical "how it works and how to run it" companion.
 Working today:
 - Roster for the School of Physical Sciences: 182 current faculty, not counting emeritus (Math, Physics & Astronomy, Chemistry, Earth System Science) with verified names, emails, departments, titles.
 - Roster for the School of Biological Sciences: 158 more current faculty across its five departments. Another 17 hold joint appointments and are listed under Physical Sciences.
-- Roster for the other 13 UCI schools: 965 more research faculty, for 1,305 in total (built 2026-12-22). Papers are looked up for 844 of them, and 121 are left (all of Arts and Law, and 21 in Humanities).
+- Roster for the other 13 UCI schools: 965 more research faculty, for 1,305 in total (built 2026-12-22). Papers are looked up for everyone, and 1,142 of the 1,305 have a usable one. Most of the others are in the arts and humanities, where OpenAlex has few abstracts. Four matches were someone else with the same name; they are listed in `WRONG_PERSON` in `openalex_enrich.py`, so a rerun leaves them out. Add to it if you find another.
   Computer Science, Informatics and Statistics are the thinnest: 40 of 98 people, because the ICS site is closed to bots and UCI's public profile site has emails for under half of them.
 - Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
-- AI-written summaries and questions for 1,083 of the 1,088 professors with a usable paper (101 are flagged as too thin to ask about). The AI declined the other 5 (Thomas Edward Lane, Rosa M. Andrade, Tallie Z. Baram, Anthony A. James, Joshua Mauney); their drafts work without one. Generated on your machine, not committed.
+- AI-written summaries and questions for 1,083 professors (101 are flagged as too thin to ask about), as of 2026-12-22. The AI declined the other 5 (Thomas Edward Lane, Rosa M. Andrade, Tallie Z. Baram, Anthony A. James, Joshua Mauney); their drafts work without one. Generated on your machine, not committed.
 - A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email in one of 112 formats, and star professors to save them for later. Students can star the formats they like, on the draft or in the Email formats list, and new drafts then start in one of those. Without stars, the format is random. It never sends anything.
 - An outreach tracker: students mark an email as sent, then as replied or meeting booked, and the site reminds them to follow up after a week. You can see the totals ([how](SUPABASE_SETUP.md#see-who-uses-the-site)).
 - Fewer, better emails: once 5 students mark an email to the same professor within a week, that professor leaves the top 5 matches for the others until it calms down. Copying an email that still has blanks or nothing personal in it shows a reminder.
@@ -36,7 +36,7 @@ Working today:
 - Student profiles: name, school (UCI only for now), major, year, interests, a few lines about them, and a resume only they can download. Drafts get their name, year and major filled in. Settings turn that off, change the follow-up reminder, and pick light or dark.
 
 Not built yet:
-- Papers and summaries for the last 121 professors: Arts, Law and 21 in Humanities.
+- Summaries for the 55 professors in Arts, Law and Humanities whose papers were found on 2026-12-23.
 - The last 5 Physical Sciences professors without a match, all lecturers or teaching faculty: Christopher J Davis, Susan King, Anne Kirkby, Jason R. Kronewetter, Kenneth Barton Huber.
   We found no author we could confirm is them.
 - The last 7 in Biological Sciences: James Emerson, Matthew Evans, Audrey Chen Lew, Star Lee, Chenghan Li, Huixin Xu, Guiyun Yan.
