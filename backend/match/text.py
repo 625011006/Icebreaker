@@ -21,6 +21,32 @@ STOP = set("""
     really lot lots like
 """.split())
 
+# Everyday words that sentences are full of and papers seldom use. Being rare there made
+# them look telling: "how companies decide what to charge" found electric charge. They
+# count for less than other words, see Matcher.EVERYDAY.
+EVERYDAY = set("""
+    about actually affect affecting affects always area areas around ask asks away
+    back become becomes becoming begin begins behind believe better big bring
+    bringing brings build call called cause causes come comes coming create creates
+    creating curious deal dealing deals decide decides deciding different done
+    easier easy effect effects end enjoy enough even ever every explore exploring
+    fast faster feel feels field figure find finding finds first fix follow give
+    gives giving go goes going gone good great happen happened happening happens
+    hard harder help helping helps hurt hurting hurts idea ideas impact impacts
+    improve improving influence influences instead interesting involve involved
+    involves keep keeping keeps kind kinds know knowing known knows last leave less
+    let lets little long look looking looks love made make makes making many matter
+    matters mean means move moving much need needs new next often old one ones other
+    others part parts passionate people person place places possible prevent push
+    pushes pushing put question questions raise raising reason reasons relate
+    related relationship right role say says see seeing seen sees set show showing
+    shows small someone sort start starting starts stay still stop stopping struggle
+    struggling study studying survive take takes taking tell telling tells thing
+    think thinking today together topic topics try trying turn turned turning two
+    understand understanding understands use used useful uses using usually way ways
+    well whole within work working works world wrong year years
+""".split())
+
 
 # Papers spell these out, and use the letters for other things: "mL" is a volume and
 # "ML" a single layer of atoms. So the letters stand for these phrases, and the

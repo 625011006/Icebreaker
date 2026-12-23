@@ -327,6 +327,27 @@ The 65 golden queries score exactly as before.
 
 The last one helped the cancer query but lost four others, so it was dropped. The filler words were picked after seeing two queries fail on them, one of them held out ("how genes get turned on and off"), so the gain is not a held-out one. Next: add the new schools to the expected answers, from UCI pages and before looking at engine output.
 
+### Full-sentence searches
+
+**Status (Dec 2026): better, not solved.** Everyday words are rare in papers, so BM25 took them for telling ones: "how companies decide what to charge for their products" found electric charge, and "keeping personal data safe on phones" found station-keeping in orbit. Two changes:
+
+- **Everyday words count for 0.3 of other words** (`EVERYDAY` in `text.py`), without being ignored.
+- **A professor whose best five papers lack some of the words counts for less** (`ALL_WORDS`). This looks at the five papers together. Doing it paper by paper was tried before and dropped.
+
+To compare settings, 40 new sentence searches were written across all schools before running any of them. Five settings were compared on 20, and the chosen one ran once on the other 20. Claude graded each professor that the settings disagreed on as 0, 1 or 2, from paper titles, without seeing which setting had found them:
+
+| 20 searches kept aside, professors in the top five that differ | Before | After |
+|---|---|---|
+| Fit well (2) | 4 of 28 | 9 of 28 |
+| Don't fit (0) | 19 of 28 | 12 of 28 |
+
+| Golden list, all 1,305 professors | Recall@5 before | after | Coverage@5 before | after |
+|---|---|---|---|---|
+| 42 tuning | 0.71 | 0.74 | 0.46 | 0.49 |
+| 23 held out | 0.83 | 0.78 | 0.69 | 0.65 |
+
+The held-out loss is one search, "growing tiny organs in the lab": Christopher Hughes's papers have only the word "organs", and fell from first to eighth. Searches whose words no paper uses still fail, such as "what ancient greek plays tell us about their society". That needs matching by meaning (Step 4).
+
 ## Pitfalls (learned from this repo, not generic)
 
 - **Never call OpenAlex at query time.** The first demo did; that pattern must not come back. Rate limits are already the pipeline's scarcest resource.
