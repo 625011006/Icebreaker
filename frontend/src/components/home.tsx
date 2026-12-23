@@ -1,7 +1,7 @@
 "use client";
 
 import { StarIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ProfessorDetail } from "@/lib/api";
 import { ask, useAnswer } from "@/lib/ask";
@@ -10,7 +10,8 @@ import type { Student } from "@/lib/supabase/server";
 import { useHash } from "@/lib/view";
 import { AccountMenu } from "./account-menu";
 import { AccountSync } from "./account-sync";
-import { FormatsPage } from "./formats-page";
+import type { Picked } from "./draft-editor";
+import { Example, FormatsList } from "./formats-list";
 import { Notice } from "./notice";
 import { ProfessorList, useSearch } from "./professor-list";
 import { ProfessorPanel } from "./professor-panel";
@@ -28,19 +29,32 @@ export function Home({ student }: { student: Student | "off" }) {
 
 function Page({ student, view }: { student: Student | "off"; view: View }) {
   const { q, school, department, p, formats } = view;
+  const format = formats ? view.format : "";
+  const [picked, setPicked] = useState<Picked | null>(null);
   const search = useSearch(view);
   const question = p ? { id: p, interest: q } : null;
   const opened = useAnswer<typeof question, ProfessorDetail>("professor", question);
   const professor = opened?.status === "ready" ? opened.data : null;
   const found = search.found;
+  // A phone has room for one: the formats, or what is open beside them.
+  const listOnPhone = formats ? p || !format : !p;
 
   useEffect(() => {
-    document.title = formats
-      ? "Email formats | IceBreaker"
-      : professor
-        ? `Email to ${professor.name} | IceBreaker`
+    document.title = professor
+      ? `Email to ${professor.name} | IceBreaker`
+      : formats
+        ? "Email formats | IceBreaker"
         : "IceBreaker";
   }, [professor, formats]);
+
+  function pick(name: string) {
+    if (p) setPicked({ name });
+    // On a phone the draft or the example takes the place of the list.
+    const phone = !window.matchMedia("(min-width: 64rem)").matches;
+    if (!p) window.location.hash = link({ ...view, format: name });
+    else if (phone) window.location.hash = link({ ...view, formats: false });
+    if (phone) requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
 
   if (search.status === "signed out" || opened?.status === "signed out")
     return <SignIn failed={false} />;
@@ -71,24 +85,22 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
         <div className={p || formats ? "" : "pt-6 lg:pt-24"}>
           <SearchForm view={view} />
         </div>
-        <div className="mt-10 space-y-8">
+        <div className={`mt-10 space-y-8 ${formats && listOnPhone ? "max-lg:hidden" : ""}`}>
           {found?.with_papers === 0 && (
             <Notice title="Papers aren’t available yet">
               For now, a search can only match names and departments.
             </Notice>
           )}
-          {(p || formats) && (
+          {(p || format) && (
             <a
-              href={link(formats ? { ...view, formats: false } : { ...view, p: "" })}
-              className={`block font-semibold text-primary hover:underline ${
-                formats && p ? "" : "lg:hidden"
-              }`}
+              href={link(p ? { ...view, p: "" } : { ...view, format: "" })}
+              className="block font-semibold text-primary hover:underline lg:hidden"
             >
-              {formats && p ? "Back to the draft" : "Back to the list"}
+              Back to the list
             </a>
           )}
-          {formats ? (
-            <FormatsPage />
+          {formats && !p ? (
+            <Example name={format} />
           ) : opened?.status === "failed" || (!p && search.status === "failed") ? (
             <SearchIsDown
               retry={() => {
@@ -97,7 +109,12 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
               }}
             />
           ) : professor ? (
-            <ProfessorPanel key={`${p}|${q}`} professor={professor} view={view} />
+            <ProfessorPanel
+              key={`${p}|${q}`}
+              professor={professor}
+              view={view}
+              picked={picked}
+            />
           ) : opened?.status === "loading" ? (
             <p role="status" className="text-lg text-muted-foreground">
               Writing a draft…
@@ -120,15 +137,19 @@ function Page({ student, view }: { student: Student | "off"; view: View }) {
           )}
         </div>
       </main>
-      {/* On a phone the open professor or the formats take the whole screen. */}
+      {/* On a phone the open professor or example takes the whole screen. */}
       <aside
-        key={view.saved ? "saved" : `${q}|${school}|${department}`}
-        aria-label="Professors"
+        key={formats ? "formats" : view.saved ? "saved" : `${q}|${school}|${department}`}
+        aria-label={formats ? "Email formats" : "Professors"}
         className={`lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto lg:border-x ${
-          p || formats ? "hidden" : ""
+          listOnPhone ? "" : "hidden"
         }`}
       >
-        <ProfessorList view={view} search={search} />
+        {formats ? (
+          <FormatsList view={view} onPick={pick} />
+        ) : (
+          <ProfessorList view={view} search={search} />
+        )}
       </aside>
     </div>
   );

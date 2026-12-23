@@ -59,7 +59,11 @@ type Props = {
   draft: Draft;
   /** The address of the page with every email format. */
   formatsLink: string;
+  /** The format last picked in the list of formats. A new object for each click. */
+  picked: Picked | null;
 };
+
+export type Picked = { name: string };
 
 export function DraftEditor(props: Props) {
   // The server can't see saved edits, so the editor starts over once they are known.
@@ -83,6 +87,7 @@ function Editor({
   storageKey,
   draft,
   formatsLink,
+  picked,
   ready,
   stored,
 }: Props & {
@@ -152,6 +157,14 @@ function Editor({
   function switchTo(format: Format) {
     if (edited) setWaiting(format);
     else apply(format);
+  }
+
+  // A pick from before this draft was opened was meant for another one.
+  const [seen, setSeen] = useState(picked);
+  if (picked !== seen) {
+    setSeen(picked);
+    const format = formats.find((f) => f.name === picked?.name);
+    if (format && format !== current) switchTo(format);
   }
 
   function goToBlank() {

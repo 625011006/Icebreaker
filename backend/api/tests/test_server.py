@@ -155,7 +155,9 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(found["name"], "Ada One")
         found = ask("/api/search", '{"interest": 5, "limit": "all"}')
         self.assertEqual(found["listed"], 1)
-        self.assertEqual(len(ask("/api/formats", "{}")["formats"]), len(FORMATS))
+        formats = ask("/api/formats", "{}")["formats"]
+        self.assertEqual([f["name"] for f in formats], [f.name for f in FORMATS])
+        self.assertTrue(all(f["body"] and f["good_for"] for f in formats))
         for path, body in (("/api/professor", '{"id": "nobody"}'), ("/api/search", None),
                            ("/api/search", "[]"), ("/api/search", "{oops"), ("/", "{}")):
             with self.assertRaises(urllib.error.HTTPError, msg=(path, body)) as error:

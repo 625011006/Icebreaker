@@ -27,7 +27,7 @@ Working today:
 - Research enrichment from OpenAlex: 177 of the 182 in Physical Sciences and 151 of the 158 in Biological Sciences matched at high confidence with a real notable paper and abstract (run of 2026-12-22).
 - A command-line discovery demo: type a research interest, get matched professors and, for each, an email drafted around the paper that matched. It uses the matching engine and works offline.
 - AI-written summaries and questions for 1,083 of the 1,088 professors with a usable paper (101 are flagged as too thin to ask about). The AI declined the other 5 (Thomas Edward Lane, Rosa M. Andrade, Tallie Z. Baram, Anthony A. James, Joshua Mauney); their drafts work without one. Generated on your machine, not committed.
-- A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email in one of 112 formats, and star professors to save them for later. Students can star the formats they like, on the draft or on the Email formats page, and new drafts then start in one of those. Without stars, the format is random. It never sends anything.
+- A website that runs on your own computer: say what you want to research, see matching professors and their papers, edit a draft email in one of 112 formats, and star professors to save them for later. Students can star the formats they like, on the draft or in the Email formats list, and new drafts then start in one of those. Without stars, the format is random. It never sends anything.
 - Sign-in with Google through Supabase, once you set it up ([steps](SUPABASE_SETUP.md)): saved professors, drafts and starred formats follow the student, and you can see sign-ups and daily use.
 
 Not built yet:

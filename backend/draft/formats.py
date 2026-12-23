@@ -18,6 +18,7 @@ SLOT = re.compile(r"\{(\w+)\}")
 @dataclass(frozen=True)
 class Format:
     name: str
+    good_for: str       # when to use it, to follow "Good for"
     subject: str        # when a paper matches
     plain_subject: str  # when none does
     lines: tuple[str, ...]
@@ -41,8 +42,9 @@ class Format:
 def read_formats(text: str) -> list[Format]:
     formats = []
     for block in re.split(r"^=== ", text, flags=re.MULTILINE)[1:]:
-        name, subject, plain, *lines = block.strip().split("\n")
-        formats.append(Format(name.strip(), subject.removeprefix("subject: "),
+        name, good_for, subject, plain, *lines = block.strip().split("\n")
+        formats.append(Format(name.strip(), good_for.removeprefix("good for: "),
+                              subject.removeprefix("subject: "),
                               plain.removeprefix("subject2: "), tuple(lines)))
     return formats
 
