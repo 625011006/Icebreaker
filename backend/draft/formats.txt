@@ -4,6 +4,7 @@
 #
 # Each block starts with === and its name. Students see the name and star it, so
 # renaming a format drops it from their starred formats. Then:
+#   good for:  when to use it. Students read it as "Good for ...", so keep it under 65 letters
 #   subject:   the subject line when a paper matches the student's interest
 #   subject2:  the subject line when no paper does
 #   paper>     at the start of a line: use this line only when a paper matches
@@ -25,6 +26,7 @@
 # something about the student that we don't know. Leave a blank instead.
 
 === classic
+good for: a safe first email to any professor
 subject: Question about "{title}"
 subject2: Undergraduate interested in your research
 
@@ -42,6 +44,7 @@ Thank you for your time,
 [your name]
 
 === question before anything else
+good for: opening with a real question and asking for office hours
 subject: A question about "{title}"
 subject2: A question about your current research
 
@@ -56,6 +59,7 @@ Sincerely,
 [your name]
 
 === two sentences
+good for: busy professors who only skim their email
 subject: Undergraduate research in {short_topic}
 subject2: Undergraduate research in {short_topic}
 
@@ -68,6 +72,7 @@ Thanks,
 [your name]
 
 === facts as a list
+good for: letting a professor check your background at a glance
 subject: Undergraduate looking for a research position
 subject2: Undergraduate looking for a research position
 
@@ -91,6 +96,7 @@ Best regards,
 [your name]
 
 === asks who to talk to
+good for: starting with a grad student instead of the professor
 subject: Who should I ask about joining your group?
 subject2: Who should I ask about joining your group?
 
@@ -105,6 +111,7 @@ Many thanks,
 [your name]
 
 === asks only for advice
+good for: learning how to start in a field before asking for a spot
 subject: Advice for a student interested in {short_topic}
 subject2: Advice for a student interested in {short_topic}
 
@@ -121,6 +128,7 @@ With thanks,
 [your name]
 
 === skills before interest
+good for: students whose skills are their strongest point
 subject: Could your group use an extra pair of hands?
 subject2: Could your group use an extra pair of hands?
 
@@ -137,6 +145,7 @@ Kind regards,
 [your name]
 
 === numbered questions
+good for: getting quick answers to a few clear questions
 subject: Three short questions about "{title}"
 subject2: Three short questions about your group
 
@@ -156,6 +165,7 @@ Regards,
 [your name]
 
 === office hours
+good for: meeting in person with a professor whose class you aren't in
 subject: May I come to your office hours?
 subject2: May I come to your office hours?
 
@@ -172,6 +182,7 @@ Thank you,
 [your name]
 
 === course story
+good for: showing how a class you took led you to this research
 subject: From a class to research in {short_topic}
 subject2: From a class to research in {short_topic}
 
@@ -188,6 +199,7 @@ Sincerely,
 [your name]
 
 === postscript with the paper
+good for: leading with your skills and time, not the paper
 subject: Looking for a research mentor in {short_topic}
 subject2: Looking for a research mentor in {short_topic}
 
@@ -204,6 +216,7 @@ paper> P.S. The work that brought me to you was {paper}. {detail}
 website> P.S. [Add one sentence about what on their website brought you here.]
 
 === honest about being new
+good for: students with little or no research experience
 subject: New to research and interested in {short_topic}
 subject2: New to research and interested in {short_topic}
 
@@ -218,6 +231,7 @@ Best,
 [your name], [year], [major]
 
 === the abstract line leads
+good for: showing right away which part of the paper caught your eye
 subject: Something in the abstract of "{title}"
 subject2: One thing from your website
 
@@ -235,6 +249,7 @@ Respectfully,
 [your name]
 
 === small task offer
+good for: getting a foot in the door by helping with chores
 subject: Offering a few hours a week
 subject2: Offering a few hours a week
 
@@ -253,6 +268,7 @@ Thanks for considering it,
 [your name]
 
 === research credit
+good for: asking to do research for course credit
 subject: Research for course credit with your group
 subject2: Research for course credit with your group
 
@@ -269,6 +285,7 @@ Thank you for your help,
 [your name]
 
 === summer
+good for: finding a research spot for the summer
 subject: Summer research in {short_topic}
 subject2: Summer research in {short_topic}
 
@@ -285,6 +302,7 @@ Sincerely,
 [your name]
 
 === group meeting
+good for: seeing how a group works before asking to join
 subject: Could I sit in on a group meeting?
 subject2: Could I sit in on a group meeting?
 
@@ -302,6 +320,7 @@ Whatever you decide, thank you for reading this.
 [your name]
 
 === reading suggestion
+good for: asking what to read before you ask to join
 subject: What should I read after "{title}"?
 subject2: What should I read to understand your research?
 
@@ -316,6 +335,7 @@ Thank you,
 [your name]
 
 === formal letter
+good for: professors or fields where a formal tone is expected
 subject: Inquiry regarding undergraduate research opportunities
 subject2: Inquiry regarding undergraduate research opportunities
 
@@ -334,6 +354,7 @@ Yours sincerely,
 [your name]
 
 === relaxed
+good for: sounding friendly and sharing something about yourself
 subject: Hello from an undergrad interested in {short_topic}
 subject2: Hello from an undergrad interested in {short_topic}
 
@@ -350,6 +371,7 @@ Cheers,
 [your name]
 
 === personal reason
+good for: telling the experience that got you into the topic
 subject: Why I'm interested in {short_topic}
 subject2: Why I'm interested in {short_topic}
 
@@ -366,6 +388,7 @@ Warmly,
 [your name]
 
 === one paragraph
+good for: a complete email with no lists or sections
 subject: Interested in your work on "{title}"
 subject2: Interested in your research
 
@@ -378,6 +401,7 @@ Thank you,
 [your name]
 
 === what I can and cannot do
+good for: being honest about your skills and what you'd need to learn
 subject: What I could bring to your group
 subject2: What I could bring to your group
 
@@ -398,6 +422,7 @@ Best wishes,
 [your name]
 
 === career path
+good for: asking a professor how they got to where they are
 subject: How did you get into {short_topic}?
 subject2: How did you get into {short_topic}?
 
@@ -414,6 +439,7 @@ Kindly,
 [your name]
 
 === coding angle
+good for: students who can code and have a project to show
 subject: Help with code or data in your group
 subject2: Help with code or data in your group
 
@@ -430,6 +456,7 @@ Thanks,
 [your name]
 
 === lab bench angle
+good for: finding hands-on work in a lab or in the field
 subject: Undergraduate available for hands-on work
 subject2: Undergraduate available for hands-on work
 
@@ -446,6 +473,7 @@ Thank you,
 [your name]
 
 === problem first
+good for: students driven by a big unsolved question
 subject: The open question in "{title}"
 subject2: An open question in your field
 
@@ -462,6 +490,7 @@ Yours,
 [your name]
 
 === very short
+good for: asking only whether they take undergraduates
 subject: Room for an undergraduate?
 subject2: Room for an undergraduate?
 
@@ -475,6 +504,7 @@ website> [Add one sentence about what on their website caught your eye.]
 [your name]
 
 === introduction by a classmate or instructor
+good for: when someone suggested that you write
 subject: Introduction from a UCI undergraduate
 subject2: Introduction from a UCI undergraduate
 
@@ -491,6 +521,7 @@ All the best,
 [your name]
 
 === phone call
+good for: professors you'd rather talk to by phone or Zoom
 subject: Ten minutes by phone or Zoom?
 subject2: Ten minutes by phone or Zoom?
 
@@ -509,6 +540,7 @@ Thank you,
 [your name]
 
 === question and answer style
+good for: answering who you are and what you want in seconds
 subject: A student's introduction, in four answers
 subject2: A student's introduction, in four answers
 
@@ -527,6 +559,7 @@ Thank you,
 [your name]
 
 === replication interest
+good for: asking to watch how research is really done
 subject: Learning how the work in "{title}" was done
 subject2: Learning how your group does its work
 
@@ -543,6 +576,7 @@ Gratefully,
 [your name]
 
 === past project
+good for: students who already have a project to show
 subject: A student project close to your research
 subject2: A student project close to your research
 
@@ -560,6 +594,7 @@ Best regards,
 [year], [major]
 
 === long-term
+good for: students who want to stay in one group until they graduate
 subject: Looking for a group to stay with
 subject2: Looking for a group to stay with
 
@@ -578,6 +613,7 @@ Sincerely,
 [your name]
 
 === reply with one letter
+good for: making it very easy for a busy professor to answer
 subject: A quick question you can answer with one letter
 subject2: A quick question you can answer with one letter
 
@@ -596,6 +632,7 @@ Thank you either way,
 [your name]
 
 === volunteer first
+good for: offering a short trial before anything longer
 subject: Volunteering in your group
 subject2: Volunteering in your group
 
@@ -613,6 +650,7 @@ Shall I send a resume?
 [your name]
 
 === compliment-free
+good for: a direct request with just the facts
 subject: Undergraduate research position
 subject2: Undergraduate research position
 
@@ -633,6 +671,7 @@ Regards,
 [your name]
 
 === methods question
+good for: learning the group's main method before you join
 subject: How was the work in "{title}" done?
 subject2: What methods does your group use?
 
@@ -651,6 +690,7 @@ Thanks so much,
 [your name]
 
 === community or real-world angle
+good for: students who care about the topic's effect on people
 subject: Where research in {short_topic} meets everyday life
 subject2: Where your research meets everyday life
 
@@ -667,6 +707,7 @@ With respect,
 [your name]
 
 === scheduling options
+good for: offering exact times so a meeting is easy to set
 subject: Could we meet for fifteen minutes?
 subject2: Could we meet for fifteen minutes?
 
@@ -687,6 +728,7 @@ Thank you,
 [your name]
 
 === scholarship or fellowship
+good for: finding a mentor for a funding application
 subject: Faculty mentor for an undergraduate research proposal
 subject2: Faculty mentor for an undergraduate research proposal
 
@@ -705,6 +747,7 @@ Sincerely,
 [your name]
 
 === what are you working on now
+good for: asking about current projects, not just published ones
 subject: What came after "{title}"?
 subject2: What is your group working on now?
 
@@ -719,6 +762,7 @@ Looking forward to hearing from you,
 [your name]
 
 === ask the right fit
+good for: finding out what the professor looks for in students
 subject: Would I be a good fit for your group?
 subject2: Would I be a good fit for your group?
 
@@ -736,6 +780,7 @@ I'd appreciate a frank answer.
 [your name]
 
 === teaching angle
+good for: students who like to teach, write or design
 subject: Helping explain work in {short_topic}
 subject2: Helping explain your research to other students
 
@@ -752,6 +797,7 @@ Best,
 [your name]
 
 === comparing two papers
+good for: asking about the work and how to join, in one email
 subject: Two questions after finding "{title}"
 subject2: Two questions about your research
 
@@ -771,6 +817,7 @@ Thank you for your patience with both,
 [your name]
 
 === early interest
+good for: planning ahead for a later quarter
 subject: Planning ahead for research
 subject2: Planning ahead for research
 
@@ -787,6 +834,7 @@ Many thanks,
 [your name], [year] [major] major
 
 === group culture
+good for: learning what a normal week in the group is like
 subject: What is it like to work in your group?
 subject2: What is it like to work in your group?
 
@@ -804,6 +852,7 @@ Thanks,
 [major], [year]
 
 === starts with thanks
+good for: a warm request for a first short conversation
 subject: Thank you, and a request
 subject2: Thank you, and a request
 
@@ -818,6 +867,7 @@ Gratefully,
 [your name]
 
 === shadowing
+good for: spending a day with the group to see if research is for you
 subject: Could I shadow someone in your group for a day?
 subject2: Could I shadow someone in your group for a day?
 
@@ -834,6 +884,7 @@ Thank you for considering it,
 [your name]
 
 === reading group
+good for: joining a journal club or learning what the group reads
 subject: Does your group have a journal club?
 subject2: Does your group have a journal club?
 
@@ -850,6 +901,7 @@ Best,
 [your name]
 
 === if not you then who
+good for: when you aren't sure this is the right professor
 subject: Looking for the right person in {short_topic}
 subject2: Looking for the right person in {short_topic}
 
@@ -867,6 +919,7 @@ Thank you,
 [year], [major]
 
 === before and after a class
+good for: asking which classes to take before research
 subject: Taking your course, then joining your research?
 subject2: Taking your course, then joining your research?
 
@@ -883,6 +936,7 @@ Appreciatively,
 [your name]
 
 === single focused request
+good for: asking for a meeting and nothing else
 subject: Request for a meeting about {short_topic}
 subject2: Request for a meeting about {short_topic}
 
@@ -903,6 +957,7 @@ Thank you,
 [your name]
 
 === curiosity list
+good for: students with several questions about the topic
 subject: Things I'd like to understand better in {short_topic}
 subject2: Things I'd like to understand better in {short_topic}
 
@@ -921,6 +976,7 @@ Thank you,
 [your name]
 
 === mentor match
+good for: students who care most about good mentoring
 subject: What kind of students do you mentor?
 subject2: What kind of students do you mentor?
 
@@ -937,6 +993,7 @@ Sincerely,
 [your name]
 
 === offers a trial task
+good for: proving yourself with a small test task
 subject: Would you give me a test task?
 subject2: Would you give me a test task?
 
@@ -953,6 +1010,7 @@ Best,
 [your name]
 
 === the abstract confused me
+good for: asking for help with a part you don't understand
 subject: Help understanding "{title}"
 subject2: Help understanding your research
 
@@ -967,6 +1025,7 @@ Thank you for your patience,
 [your name]
 
 === excited but brief
+good for: a short, upbeat email that shows enthusiasm
 subject: I'd love to get started in {short_topic}
 subject2: I'd love to get started in {short_topic}
 
@@ -983,6 +1042,7 @@ Thank you so much!
 [your name]
 
 === limits up front
+good for: making clear that you only want to help and learn
 subject: What I'm asking for, and what I'm not
 subject2: What I'm asking for, and what I'm not
 
@@ -1001,6 +1061,7 @@ Regards,
 [your name]
 
 === sentence-completion humor
+good for: standing out with a little humor
 subject: The specific part, and the usual part
 subject2: The specific part, and the usual part
 
@@ -1017,6 +1078,7 @@ Best,
 [your name]
 
 === data source question
+good for: practicing on the real data behind a paper
 subject: Is the data behind "{title}" open to students?
 subject2: Do you have data a student could explore?
 
@@ -1033,6 +1095,7 @@ With thanks,
 [your name]
 
 === interdisciplinary pair
+good for: students whose major is different from the topic
 subject: Combining my major with {short_topic}
 subject2: Combining my major with {short_topic}
 
@@ -1049,6 +1112,7 @@ All the best,
 [your name]
 
 === second attempt
+good for: a brief email that offers to write again at a better time
 subject: Checking in about undergraduate research
 subject2: Checking in about undergraduate research
 
@@ -1067,6 +1131,7 @@ Thank you,
 [your name]
 
 === field and outdoors
+good for: joining when the group's next project starts
 subject: Would a student be useful on your next project?
 subject2: Would a student be useful on your next project?
 
@@ -1083,6 +1148,7 @@ Thanks for reading,
 [your name]
 
 === writes to understand impact
+good for: asking why the work matters
 subject: Why does "{title}" matter to you?
 subject2: What matters most to you in your research?
 
@@ -1099,6 +1165,7 @@ Sincerely,
 [your name]
 
 === resume highlights
+good for: applying with your three strongest points
 subject: Undergraduate applicant for your group
 subject2: Undergraduate applicant for your group
 
@@ -1119,6 +1186,7 @@ Respectfully yours,
 [your name]
 
 === learning goal contract
+good for: students with clear goals for one quarter
 subject: Learning goals for a quarter in your group
 subject2: Learning goals for a quarter in your group
 
@@ -1135,6 +1203,7 @@ Thank you,
 [your name]
 
 === asks about unanswered email norms
+good for: asking how undergraduates usually join the group
 subject: How do students usually join your group?
 subject2: How do students usually join your group?
 
@@ -1151,6 +1220,7 @@ Best regards,
 [your name]
 
 === puzzle
+good for: starting a conversation about one tricky question
 subject: Something in "{title}" I keep wondering about
 subject2: Something about your research I'm wondering about
 
@@ -1167,6 +1237,7 @@ Yours sincerely,
 [your name]
 
 === family or language background
+good for: when your background gives you a different view of the topic
 subject: Another point of view on {short_topic}
 subject2: Another point of view for your group
 
@@ -1183,6 +1254,7 @@ With best wishes,
 [your name]
 
 === ask for a tour
+good for: seeing the lab or workspace in person
 subject: Could I see where your group works?
 subject2: Could I see where your group works?
 
@@ -1199,6 +1271,7 @@ Thank you,
 [your name]
 
 === goal then gap
+good for: moving from classes to real research
 subject: The step between my classes and research
 subject2: The step between my classes and research
 
@@ -1215,6 +1288,7 @@ Sincerely,
 [your name]
 
 === note for a student in the group
+good for: when someone else handles undergraduates in the group
 subject: For whoever works with undergraduates in your group
 subject2: For whoever works with undergraduates in your group
 
@@ -1236,6 +1310,7 @@ Thank you both,
 [your name]
 
 === respond to a gap in website
+good for: when the website doesn't say if they take undergraduates
 subject: Is your group taking students this year?
 subject2: Is your group taking students this year?
 
@@ -1252,6 +1327,7 @@ Thanks very much,
 [your name]
 
 === big picture then small
+good for: pairing a big question with a small first job
 subject: From a big question to a small job
 subject2: From a big question to a small job
 
@@ -1268,6 +1344,7 @@ Best regards,
 [your name]
 
 === writing and editing help
+good for: helping with writing, figures or proofreading first
 subject: Help with writing, figures or references
 subject2: Help with writing, figures or references
 
@@ -1284,6 +1361,7 @@ Sincerely,
 [your name]
 
 === two paragraphs, no request
+good for: introducing yourself without asking for anything
 subject: A note about "{title}"
 subject2: A note about your research
 
@@ -1298,6 +1376,7 @@ Kind wishes,
 [your name]
 
 === informational interview
+good for: a short interview about the professor's work and advice
 subject: Interview request from a UCI student
 subject2: Interview request from a UCI student
 
@@ -1316,6 +1395,7 @@ Thank you,
 [your name]
 
 === news or everyday trigger
+good for: when something in the news got you curious
 subject: Something I noticed in {short_topic}
 subject2: Something I noticed in {short_topic}
 
@@ -1332,6 +1412,7 @@ Thanks,
 [your name]
 
 === student who wants feedback on idea
+good for: testing your own research idea on an expert
 subject: Would this idea work?
 subject2: Would this idea work?
 
@@ -1348,6 +1429,7 @@ I expect there's a reason it won't work, and I'd learn a lot from hearing it. If
 [year], [major]
 
 === paper first, person last
+good for: putting the professor's work ahead of your introduction
 subject: "{title}" and a request
 subject2: Your research and a request
 
@@ -1367,6 +1449,7 @@ Thank you,
 [your name]
 
 === one real question only
+good for: asking for one piece of advice on getting started
 subject: How would a student start in {short_topic}?
 subject2: How would a student start in {short_topic}?
 
@@ -1383,6 +1466,7 @@ Thank you for whatever you have time to write.
 [year], [major], UCI
 
 === memo style
+good for: professors who like a short, businesslike summary
 subject: Undergraduate help for your group
 subject2: Undergraduate help for your group
 
@@ -1400,6 +1484,7 @@ What I bring. [skills], plus coursework in [relevant courses].
 Decision needed. Whether a short meeting is worthwhile. I can come [your free times].
 
 === if yes, if no
+good for: getting a useful answer even if it's a no
 subject: Undergraduate position: yes, no or later?
 subject2: Undergraduate position: yes, no or later?
 
@@ -1420,6 +1505,7 @@ Sincerely,
 [your name]
 
 === wants to be corrected
+good for: checking that you understood the paper
 subject: Did I understand "{title}" correctly?
 subject2: Did I understand your research correctly?
 
@@ -1436,6 +1522,7 @@ Thanks in advance for the red ink,
 [your name]
 
 === tools they use
+good for: finding out which skill to learn first
 subject: What should I learn to be useful to your group?
 subject2: What should I learn to be useful to your group?
 
@@ -1452,6 +1539,7 @@ Best,
 [your name]
 
 === meets halfway
+good for: suggesting one small step before joining
 subject: A small first step toward research
 subject2: A small first step toward research
 
@@ -1468,6 +1556,7 @@ With thanks,
 [your name]
 
 === what the group needs
+good for: offering help with whatever the group needs most
 subject: What does your group need most right now?
 subject2: What does your group need most right now?
 
@@ -1484,6 +1573,7 @@ Yours,
 [your name]
 
 === long quote short ask
+good for: letting one line from the paper do the talking
 subject: From the abstract of "{title}"
 subject2: From your website
 
@@ -1504,6 +1594,7 @@ Are you available for a short conversation?
 [year] year, [major]
 
 === why UCI why you
+good for: asking what undergraduates could do in the group
 subject: Finding a place at UCI to learn about research
 subject2: Finding a place at UCI to learn about research
 
@@ -1520,6 +1611,7 @@ Best regards,
 [your name]
 
 === checklist of readiness
+good for: finding out what you're missing before you apply
 subject: Am I ready to join your group?
 subject2: Am I ready to join your group?
 
@@ -1541,6 +1633,7 @@ Thank you,
 [your name]
 
 === polite and minimal
+good for: a short, polite request to send your resume
 subject: Undergraduate research inquiry
 subject2: Undergraduate research inquiry
 
@@ -1556,6 +1649,7 @@ Yours respectfully,
 [major], [year]
 
 === explains the search
+good for: being open about how you found the professor
 subject: How I found your research
 subject2: How I found your research
 
@@ -1572,6 +1666,7 @@ All the best,
 [your name]
 
 === small claim big interest
+good for: showing you don't mind the boring parts of research
 subject: Learning your field from the ground up
 subject2: Learning your field from the ground up
 
@@ -1588,6 +1683,7 @@ Take care,
 [your name]
 
 === group's undergraduates
+good for: asking what undergraduates in the group work on
 subject: What do undergraduates do in your group?
 subject2: What do undergraduates do in your group?
 
@@ -1606,6 +1702,7 @@ Sincerely,
 [your name]
 
 === after the quarter starts
+good for: asking for a spot once the quarter is under way
 subject: Is there still space this quarter?
 subject2: Is there still space this quarter?
 
@@ -1623,6 +1720,7 @@ Thank you,
 [your name]
 
 === collaboration in the class
+good for: finding a topic for a class project
 subject: Bringing your research into my coursework
 subject2: Bringing your research into my coursework
 
@@ -1639,6 +1737,7 @@ Regards,
 [your name]
 
 === limitations question
+good for: asking what they would do differently next time
 subject: What "{title}" leaves open
 subject2: What your research leaves open
 
@@ -1655,6 +1754,7 @@ Thank you,
 [your name]
 
 === postcard
+good for: the shortest way to share a topic, a paper and a question
 subject: A short hello about research
 subject2: A short hello about research
 
@@ -1668,6 +1768,7 @@ And a hope: that you take undergraduates. I'm one, in my [year] year, majoring i
 [your name]
 
 === names the worry
+good for: showing you'll be worth the time it takes to train you
 subject: Would an undergraduate slow your group down?
 subject2: Would an undergraduate slow your group down?
 
@@ -1686,6 +1787,7 @@ Sincerely,
 [your name], [year] [major] major
 
 === reading together
+good for: asking a professor to explain one figure
 subject: Ten minutes on one figure
 subject2: Ten minutes on one figure
 
@@ -1702,6 +1804,7 @@ Thank you,
 [your name]
 
 === mutual fit interview
+good for: sharing a little and asking a little in return
 subject: Three things about me, three questions for you
 subject2: Three things about me, three questions for you
 
@@ -1724,6 +1827,7 @@ Best,
 [your name]
 
 === gratitude for any answer
+good for: a low-pressure email that makes it fine to say no
 subject: A request, and an easy way out
 subject2: A request, and an easy way out
 
@@ -1740,6 +1844,7 @@ Thank you,
 [your name]
 
 === skill to be taught
+good for: learning one skill by helping someone who has it
 subject: One skill I'd like to learn in your group
 subject2: One skill I'd like to learn in your group
 
@@ -1756,6 +1861,7 @@ Many thanks,
 [your name]
 
 === student asks for assignment
+good for: earning a spot by doing a small assignment first
 subject: Homework, if you'd like to give me some
 subject2: Homework, if you'd like to give me some
 
@@ -1772,6 +1878,7 @@ Yours,
 [your name]
 
 === specific role
+good for: applying to be a research assistant, with references
 subject: Do you need an undergraduate research assistant?
 subject2: Do you need an undergraduate research assistant?
 
@@ -1792,6 +1899,7 @@ Sincerely,
 [your name]
 
 === starts from uncertainty
+good for: when you don't know the right words for your topic yet
 subject: Do I have the right name for your field?
 subject2: Do I have the right name for your field?
 
@@ -1808,6 +1916,7 @@ Thank you,
 [your name]
 
 === recent graduate student contact
+good for: asking permission to contact their students
 subject: A student perspective on your group
 subject2: A student perspective on your group
 
@@ -1824,6 +1933,7 @@ With appreciation,
 [your name]
 
 === direct pitch
+good for: a confident offer of one afternoon of help
 subject: Four hours, one afternoon, no obligation
 subject2: Four hours, one afternoon, no obligation
 
@@ -1842,6 +1952,7 @@ Thanks,
 [your name]
 
 === the student as reader
+good for: asking how much background the paper needs
 subject: A reader's question about "{title}"
 subject2: A visitor's question about your website
 
@@ -1856,6 +1967,7 @@ Best wishes,
 [your name]
 
 === numbers
+good for: a quick, playful summary of who you are
 subject: One student, a few hours a week
 subject2: One student, a few hours a week
 
@@ -1874,6 +1986,7 @@ website> And 1 reason I'm writing to you: [Add it in one sentence.]
 [your name]
 
 === meets the department
+good for: learning how undergraduates in the department find a group
 subject: Undergraduates and research in your department
 subject2: Undergraduates and research in your department
 

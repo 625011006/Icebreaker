@@ -7,7 +7,7 @@ import {
 import type { ProfessorDetail } from "@/lib/api";
 import { draftKey } from "@/lib/browser-storage";
 import { type View, link } from "@/lib/links";
-import { DraftEditor } from "./draft-editor";
+import { DraftEditor, type Picked } from "./draft-editor";
 import { PaperLine } from "./paper-line";
 import { StarButton } from "./star-button";
 
@@ -15,9 +15,11 @@ import { StarButton } from "./star-button";
 export function ProfessorPanel({
   professor,
   view,
+  picked,
 }: {
   professor: ProfessorDetail;
   view: View;
+  picked: Picked | null;
 }) {
   const { id, name, department, draft, papers, summary } = professor;
   const interest = view.q;
@@ -70,6 +72,7 @@ export function ProfessorPanel({
           storageKey={draftKey(id, interest)}
           draft={draft}
           formatsLink={link({ ...view, formats: true })}
+          picked={picked}
         />
       </div>
 

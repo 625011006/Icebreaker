@@ -22,7 +22,7 @@ which uses `backend/match` and `backend/draft`. The browser never calls Python.
 - `src/components/professor-panel.tsx` - one professor and the draft
 - `src/lib/saved.ts` and `src/lib/drafts.ts` - starred professors and edited drafts
 - `src/components/draft-editor.tsx` - the editor
-- `src/components/formats-page.tsx` and `src/lib/starred-formats.ts` - every email format, and the starred ones
+- `src/components/formats-list.tsx` and `src/lib/starred-formats.ts` - the email formats, which take the place of the professor list, and the starred ones
 - `src/lib/api.ts` - the calls to Python and the shape of the answers
 
 ## Buttons, menus and other building blocks

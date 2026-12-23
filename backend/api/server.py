@@ -29,6 +29,7 @@ from wsgiref.simple_server import make_server as make_wsgi_server
 
 from backend.draft.email_draft import Draft, all_drafts, clean
 from backend.draft.examples import example_drafts
+from backend.draft.formats import FORMATS
 from backend.match.build_index import open_index
 from backend.match.engine import DATA, Match, Matcher, Meanings, mentioned
 from backend.match.index import DiskIndex
@@ -217,7 +218,8 @@ def make_app(data: Path = DATA) -> Callable:
         if path == "/api/professor":
             return site.professor(text("id"), interest)
         if path == "/api/formats":
-            return {"formats": in_formats(example_drafts())}
+            return {"formats": [{**example, "good_for": f.good_for}
+                                for example, f in zip(in_formats(example_drafts()), FORMATS)]}
         return None
 
     def app(environ: dict, start_response: Callable) -> Iterable[bytes]:

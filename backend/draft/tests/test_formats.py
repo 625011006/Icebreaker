@@ -65,6 +65,14 @@ class FormatsTest(unittest.TestCase):
         self.assertGreaterEqual(len(FORMATS), 100)
         self.assertEqual(len({f.name for f in FORMATS}), len(FORMATS))
 
+    def test_every_format_says_what_it_is_good_for(self):
+        self.assertEqual(len({f.good_for for f in FORMATS}), len(FORMATS))
+        for f in FORMATS:
+            with self.subTest(f.name):
+                # It follows "Good for" and gets its full stop from the website.
+                self.assertRegex(f.good_for, r"^[a-z].{10,63}[^.]$")
+                self.assertTrue(f.subject and not f.subject.startswith("subject"))
+
     def test_every_format_fills_in_completely(self):
         for case, style, d in self.filled():
             with self.subTest(style.name, case=case):

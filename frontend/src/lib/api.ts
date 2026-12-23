@@ -38,6 +38,9 @@ export type SearchResult = {
 /** An email in one format. The name is also what is stored when a student stars it. */
 export type Format = { name: string; subject: string; body: string };
 
+/** A format filled in for a made-up professor. `good_for` completes "Good for ...". */
+export type FormatExample = Format & { good_for: string };
+
 export type Draft = {
   to: string;
   /** The same email in every format, in a random order. */
